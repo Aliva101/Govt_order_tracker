@@ -1,0 +1,10 @@
+# Use a recent Streamlit: the app uses width="stretch" and Material icons.
+streamlit
+pandas
+altair
+sqlalchemy>=2.0
+pymysql
+bcrypt
+python-dotenv
+pymupdf
+ollama

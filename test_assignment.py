@@ -12,7 +12,7 @@ with engine.connect() as conn:
             district_id,
             department_id
         FROM users
-        WHERE role_id = 4
+        WHERE role_id = (SELECT role_id FROM roles WHERE role_name = 'District Department Officer')
           AND is_active = 1
     """)).fetchall()
 

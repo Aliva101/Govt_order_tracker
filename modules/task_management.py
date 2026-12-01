@@ -83,19 +83,34 @@ def parse_task_due_date(deadline):
     if not deadline:
         return None
 
+    # Remove ordinal suffixes: "15th March 2027" -> "15 March 2027"
+    cleaned = re.sub(
+        r"\b(\d{1,2})(?:st|nd|rd|th)\b",
+        r"\1",
+        str(deadline).strip(),
+        flags=re.IGNORECASE
+    )
+
+    # "Sept" is not understood by strptime
+    cleaned = re.sub(r"\bSept\b", "Sep", cleaned, flags=re.IGNORECASE)
+
+    # Tidy up commas and extra spaces: "March 15,  2027" -> "March 15 2027"
+    cleaned = re.sub(r"\s+", " ", cleaned.replace(",", " ")).strip()
+
     supported_formats = [
         "%d %B %Y",
         "%d %b %Y",
+        "%B %d %Y",
+        "%b %d %Y",
         "%Y-%m-%d",
-        "%d/%m/%Y"
+        "%d/%m/%Y",
+        "%d-%m-%Y",
+        "%d.%m.%Y"
     ]
 
     for date_format in supported_formats:
         try:
-            return datetime.strptime(
-                str(deadline).strip(),
-                date_format
-            ).date()
+            return datetime.strptime(cleaned, date_format).date()
 
         except ValueError:
             continue
@@ -194,6 +209,12 @@ def _match_district_ids(value, district_rows):
     value: the reviewed 'district_applicability' (text or list).
     district_rows: [{'district_id': .., 'district_name': ..}, ...]
     Returns a list of district ids.
+
+    Examples:
+      "ALL_DISTRICTS"                     -> every district
+      "Puri"                              -> Puri
+      "Puri only. Does not apply to any other district." -> Puri
+      "All districts except Puri"         -> every district except Puri
     """
     if value is None or (isinstance(value, (str, list)) and not value):
         raise ValueError(
@@ -208,8 +229,8 @@ def _match_district_ids(value, district_rows):
 
     lowered = applicability_text.lower()
 
-    # Ignore districts that are mentioned only to exclude them,
-    # e.g. "Puri only. Does not apply to Khordha or Cuttack."
+    # Split the text at the first exclusion phrase. Districts named before
+    # it are included; districts named after it are excluded.
     exclusion = re.search(
         r"\b(does not|do not|not apply|not applicable|shall not|"
         r"except|excluding|other than|not for)\b",
@@ -217,22 +238,35 @@ def _match_district_ids(value, district_rows):
     )
 
     if exclusion:
-        lowered = lowered[:exclusion.start()]
+        included_text = lowered[:exclusion.start()]
+        excluded_text = lowered[exclusion.end():]
+    else:
+        included_text = lowered
+        excluded_text = ""
 
-    if "all_districts" in lowered.replace(" ", "_"):
-        return [row["district_id"] for row in district_rows]
+    def names_in(text_part):
+        found = []
+        for row in district_rows:
+            name = str(row["district_name"]).strip().lower()
+            if name and re.search(r"\b" + re.escape(name) + r"\b", text_part):
+                found.append(row["district_id"])
+        return found
 
-    matched = []
+    all_districts = "all_districts" in included_text.replace(" ", "_")
 
-    for row in district_rows:
-        name = str(row["district_name"]).strip().lower()
-        if name and re.search(r"\b" + re.escape(name) + r"\b", lowered):
-            matched.append(row["district_id"])
+    if all_districts:
+        matched = [row["district_id"] for row in district_rows]
+    else:
+        matched = names_in(included_text)
+
+    excluded_ids = set(names_in(excluded_text))
+
+    matched = [d for d in matched if d not in excluded_ids]
 
     if not matched:
         raise ValueError(
             f"No district name could be recognised in '{applicability_text}'. "
-            "Use ALL_DISTRICTS or exact district names such as Cuttack, Khordha."
+            "Use ALL_DISTRICTS or exact district names such as Puri."
         )
 
     return matched
@@ -410,7 +444,7 @@ def create_district_assignments(user, extraction_id):
                         FROM users
                         WHERE district_id = :district_id
                           AND department_id = :department_id
-                          AND role_id = 4
+                          AND role_id = (SELECT role_id FROM roles WHERE role_name = 'District Department Officer')
                           AND is_active = 1
                         ORDER BY user_id
                         LIMIT 1
@@ -511,6 +545,52 @@ def get_officer_assignments(user):
 
     return [dict(row) for row in assignments]
 
+def is_assignment_locked(conn, assignment_id):
+    """A task is locked once it is COMPLETED and its latest evidence
+    has been APPROVED by the District Administrator."""
+
+    row = conn.execute(
+        text("""
+            SELECT ta.status, tu.evidence_status
+            FROM task_assignments ta
+            LEFT JOIN task_updates tu
+                ON tu.assignment_id = ta.assignment_id
+               AND tu.update_id = (
+                   SELECT MAX(update_id)
+                   FROM task_updates
+                   WHERE assignment_id = ta.assignment_id
+                     AND evidence_path IS NOT NULL
+               )
+            WHERE ta.assignment_id = :assignment_id
+        """),
+        {"assignment_id": assignment_id}
+    ).mappings().first()
+
+    return bool(
+        row
+        and row["status"] == "COMPLETED"
+        and row["evidence_status"] == "APPROVED"
+    )
+
+
+def _has_usable_evidence(conn, assignment_id):
+    """True if the latest evidence for this task exists and was not rejected."""
+
+    row = conn.execute(
+        text("""
+            SELECT evidence_status
+            FROM task_updates
+            WHERE assignment_id = :assignment_id
+              AND evidence_path IS NOT NULL
+            ORDER BY update_id DESC
+            LIMIT 1
+        """),
+        {"assignment_id": assignment_id}
+    ).mappings().first()
+
+    return bool(row and row["evidence_status"] != "REJECTED")
+
+
 def update_assignment_progress(
     user,
     assignment_id,
@@ -564,6 +644,24 @@ def update_assignment_progress(
             )
 
         old_status = assignment["status"]
+
+        # A completed task with approved evidence cannot be changed
+        if is_assignment_locked(conn, assignment_id):
+            raise ValueError(
+                "This task is completed and its evidence has been "
+                "approved. It is locked and cannot be changed."
+            )
+
+        # A task can only be completed with evidence attached
+        if (
+            new_status == "COMPLETED"
+            and not evidence_path
+            and not _has_usable_evidence(conn, assignment_id)
+        ):
+            raise ValueError(
+                "Please attach evidence before marking this task as "
+                "Completed."
+            )
 
         # Check the latest progress history
         latest_update = conn.execute(
@@ -698,6 +796,13 @@ def upload_task_evidence(user, assignment_id, uploaded_file):
             "Assignment not found or not assigned to you."
         )
 
+    with engine.connect() as conn:
+        if is_assignment_locked(conn, assignment_id):
+            raise ValueError(
+                "This task is completed and its evidence has been "
+                "approved. It is locked and cannot be changed."
+            )
+
     # Generate a unique filename
     unique_filename = (
         f"{uuid.uuid4().hex}{file_extension}"
@@ -771,38 +876,45 @@ def resubmit_task_evidence(user, assignment_id, uploaded_file, remarks):
     )
 
     # Insert a new evidence submission
-    with engine.begin() as conn:
+    try:
 
-        conn.execute(
-            text("""
-                INSERT INTO task_updates (
-                    assignment_id,
-                    updated_by,
-                    old_status,
-                    new_status,
-                    remarks,
-                    evidence_path,
-                    evidence_status
-                )
-                VALUES (
-                    :assignment_id,
-                    :updated_by,
-                    :old_status,
-                    :new_status,
-                    :remarks,
-                    :evidence_path,
-                    'SUBMITTED'
-                )
-            """),
-            {
-                "assignment_id": assignment_id,
-                "updated_by": user["user_id"],
-                "old_status": latest["status"],
-                "new_status": latest["status"],
-                "remarks": clean_remarks,
-                "evidence_path": evidence_path
-            }
-        )
+        with engine.begin() as conn:
+
+            conn.execute(
+                text("""
+                    INSERT INTO task_updates (
+                        assignment_id,
+                        updated_by,
+                        old_status,
+                        new_status,
+                        remarks,
+                        evidence_path,
+                        evidence_status
+                    )
+                    VALUES (
+                        :assignment_id,
+                        :updated_by,
+                        :old_status,
+                        :new_status,
+                        :remarks,
+                        :evidence_path,
+                        'SUBMITTED'
+                    )
+                """),
+                {
+                    "assignment_id": assignment_id,
+                    "updated_by": user["user_id"],
+                    "old_status": latest["status"],
+                    "new_status": latest["status"],
+                    "remarks": clean_remarks,
+                    "evidence_path": evidence_path
+                }
+            )
+
+    except Exception:
+        # Do not leave an unused evidence file behind
+        (PROJECT_ROOT / evidence_path).unlink(missing_ok=True)
+        raise
 
     return "Corrected evidence submitted successfully."
 
@@ -1166,7 +1278,7 @@ def get_eligible_officers_for_assignment(user, assignment_id):
         WHERE ta.assignment_id = :assignment_id
           AND ta.assigned_user_id IS NULL
           AND ta.status = 'UNASSIGNED'
-          AND u.role_id = 4
+          AND u.role_id = (SELECT role_id FROM roles WHERE role_name = 'District Department Officer')
           AND u.is_active = 1
         ORDER BY u.full_name
     """)
@@ -1218,7 +1330,7 @@ def assign_task_to_officer(user, assignment_id, officer_id):
                 SELECT user_id, full_name
                 FROM users
                 WHERE user_id = :officer_id
-                  AND role_id = 4
+                  AND role_id = (SELECT role_id FROM roles WHERE role_name = 'District Department Officer')
                   AND is_active = 1
                   AND district_id = :district_id
                   AND department_id = :department_id

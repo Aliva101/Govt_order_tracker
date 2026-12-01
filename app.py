@@ -37,7 +37,8 @@ from modules.task_management import (
     review_task_evidence,
     resubmit_task_evidence,
     get_approved_extraction_for_task_creation,
-    create_tasks_from_approved_extraction
+    create_tasks_from_approved_extraction,
+    _match_district_ids
 )
 from modules.authorization import require_role
 import re
@@ -239,7 +240,7 @@ def app_header():
     user = st.session_state.get("user")
     chip = ""
     if user:
-        chip = f'<div class="user">Welcome, {user["full_name"]}</div>'
+        chip = f'<div class="user">Welcome, {_html.escape(str(user["full_name"]))}</div>'
     st.markdown(
         '<div class="topbar"><div class="dept">Government of Odisha &nbsp;|&nbsp; '
         'School &amp; Mass Education Department</div>' + chip + '</div>',
@@ -1956,51 +1957,6 @@ def audit_log_page(user):
 # TASK GENERATION HELPERS (specific districts supported)
 # =====================================================
 
-def _match_district_ids(value, district_rows):
-    """Work out which districts an order applies to."""
-
-    if value is None or (isinstance(value, (str, list)) and not value):
-        raise ValueError(
-            "District applicability is missing. In the review form, enter "
-            "ALL_DISTRICTS or the district names separated by commas."
-        )
-
-    if isinstance(value, list):
-        applicability_text = " ".join(str(item) for item in value)
-    else:
-        applicability_text = str(value)
-
-    lowered = applicability_text.lower()
-
-    # Ignore districts mentioned only to exclude them
-    exclusion = re.search(
-        r"\b(does not|do not|not apply|not applicable|shall not|"
-        r"except|excluding|other than|not for)\b",
-        lowered
-    )
-
-    if exclusion:
-        lowered = lowered[:exclusion.start()]
-
-    if "all_districts" in lowered.replace(" ", "_"):
-        return [row["district_id"] for row in district_rows]
-
-    matched = []
-
-    for row in district_rows:
-        name = str(row["district_name"]).strip().lower()
-        if name and re.search(r"\b" + re.escape(name) + r"\b", lowered):
-            matched.append(row["district_id"])
-
-    if not matched:
-        raise ValueError(
-            f"No district name could be recognised in '{applicability_text}'. "
-            "Use ALL_DISTRICTS or exact district names such as Puri."
-        )
-
-    return matched
-
-
 def _resolve_district_ids(reviewed_content):
 
     with engine.connect() as conn:
@@ -2953,6 +2909,7 @@ def district_department_officer_dashboard(user):
 
                                     try:
 
+                                        evidence_path = None  # set first, so the cleanup below can use it
                                         existing_evidence = latest_records.get(task["assignment_id"])
 
                                         evidence_on_file = bool(existing_evidence) and (
@@ -3020,6 +2977,12 @@ def district_department_officer_dashboard(user):
                                         st.rerun()
 
                                     except Exception as error:
+
+                                        # Do not keep an evidence file that was never saved to the task
+                                        if evidence_path:
+                                            (Path(__file__).resolve().parent / evidence_path).unlink(
+                                                missing_ok=True
+                                            )
 
                                         st.error(str(error))
 
@@ -4978,23 +4941,23 @@ if st.session_state.user is not None:
 
             sidebar_brand("State Administrator")
 
-            nav_items = [
-                "Dashboard",
-                "User Management",
-                "Upload Documents",
-                "Document Library",
-                "AI Review & Approval",
-                "Task Assignments",
-                "Alerts",
-                "Audit Log"
-            ]
+            nav_items = {
+                "Dashboard": ":material/dashboard:",
+                "User Management": ":material/manage_accounts:",
+                "Upload Documents": ":material/upload_file:",
+                "Document Library": ":material/folder_open:",
+                "AI Review & Approval": ":material/fact_check:",
+                "Task Assignments": ":material/assignment_ind:",
+                "Alerts": ":material/notifications:",
+                "Audit Log": ":material/history:"
+            }
 
             if "nav_page" not in st.session_state:
                 st.session_state.nav_page = "Dashboard"
 
             alert_count = _unread_count(user["user_id"])
 
-            for nav_number, nav_name in enumerate(nav_items):
+            for nav_number, (nav_name, nav_icon) in enumerate(nav_items.items()):
 
                 if st.button(
                     (
@@ -5002,6 +4965,7 @@ if st.session_state.user is not None:
                         if nav_name == "Alerts" and alert_count
                         else nav_name
                     ),
+                    icon=nav_icon,
                     key=f"nav_{nav_number}",
                     type=(
                         "primary"
@@ -5017,7 +4981,7 @@ if st.session_state.user is not None:
 
             st.divider()
 
-            if st.button("Logout", key="sidebar_logout", width="stretch"):
+            if st.button("Logout", icon=":material/logout:", key="sidebar_logout", width="stretch"):
 
                 st.session_state.user = None
                 st.session_state.show_user_management = False

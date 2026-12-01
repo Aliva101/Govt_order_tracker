@@ -11,13 +11,13 @@ MODEL_NAME = "qwen2.5:3b"
 def extract_deadlines(document_text):
 
     date_pattern = (
-        r"\b\d{1,2}\s+"
+        r"\b\d{1,2}(?:st|nd|rd|th)?\s+"
         r"(?:January|February|March|April|May|June|July|August|"
         r"September|October|November|December|"
         r"Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)"
         r"\s+\d{4}\b"
         r"|\b\d{4}-\d{2}-\d{2}\b"
-        r"|\b\d{1,2}/\d{1,2}/\d{4}\b"
+        r"|\b\d{1,2}[/.-]\d{1,2}[/.-]\d{4}\b"
     )
 
     deadlines = []
