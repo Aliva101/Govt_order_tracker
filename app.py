@@ -34,8 +34,6 @@ from modules.task_management import (
     get_eligible_officers_for_assignment,
     get_district_task_monitoring_summary,
     get_district_assignments,
-    get_district_task_monitoring_summary,
-    get_district_assignments,
     review_task_evidence,
     resubmit_task_evidence,
     get_approved_extraction_for_task_creation,
@@ -43,6 +41,8 @@ from modules.task_management import (
 )
 from modules.authorization import require_role
 import re
+import html as _html
+from datetime import datetime
 # =====================================================
 # APPLICATION THEME (colours, sidebar, buttons)
 # =====================================================
@@ -139,6 +139,93 @@ hr {{ border-color:{BORDER}; }}
 .login-hero p {{ margin:0; font-size:.88rem; }}
 [data-testid="stForm"] {{ border:1px solid {BORDER}; border-radius:12px; padding:1.4rem;
     box-shadow:0 4px 18px rgba(11,42,91,.07); }}
+
+/* ---------- KPI cards ---------- */
+.kpi {{ display:flex; justify-content:space-between; align-items:flex-start; gap:.6rem;
+    background:#FFFFFF; border:1px solid {BORDER}; border-left:4px solid {BLUE};
+    border-radius:12px; padding:.85rem 1rem; box-shadow:0 1px 3px rgba(11,42,91,.05); min-height:92px; }}
+.kpi .label {{ font-size:.78rem; color:{MUTED}; margin-bottom:.1rem; }}
+.kpi .value {{ font-size:1.7rem; font-weight:700; color:{TEXT}; line-height:1.15; }}
+.kpi .sub {{ font-size:.74rem; color:{MUTED}; margin-top:.15rem; }}
+.kpi .icon {{ width:40px; height:40px; border-radius:10px; display:flex; align-items:center;
+    justify-content:center; font-size:1.15rem; flex:none; background:#E6F0FF; }}
+.kpi.tone-green {{ border-left-color:#1E9E5A; }} .kpi.tone-green .icon {{ background:#E3F6EA; }}
+.kpi.tone-orange {{ border-left-color:#F2A33A; }} .kpi.tone-orange .icon {{ background:#FFF0DC; }}
+.kpi.tone-red {{ border-left-color:#DC2626; }} .kpi.tone-red .icon {{ background:#FDE7E7; }}
+.kpi.tone-purple {{ border-left-color:#7C4DDB; }} .kpi.tone-purple .icon {{ background:#EFE8FB; }}
+.kpi.tone-grey {{ border-left-color:#9AA5B8; }} .kpi.tone-grey .icon {{ background:#EEF1F5; }}
+
+/* ---------- Pills ---------- */
+.pill {{ display:inline-block; padding:.12rem .65rem; border-radius:999px; font-size:.74rem;
+    font-weight:600; white-space:nowrap; }}
+.pill.green {{ background:#E3F6EA; color:#17794A; }}
+.pill.blue {{ background:#E4EEFF; color:#1B5BC8; }}
+.pill.orange {{ background:#FFF0DC; color:#B8620A; }}
+.pill.red {{ background:#FDE7E7; color:#B53030; }}
+.pill.grey {{ background:#EEF1F5; color:#4A586E; }}
+.pill.purple {{ background:#EFE8FB; color:#6A3FB5; }}
+
+/* ---------- Panels, progress rows, alerts ---------- */
+.panel-title {{ font-weight:600; font-size:1rem; color:{TEXT}; margin:.1rem 0 .1rem 0; }}
+.panel-sub {{ font-size:.78rem; color:{MUTED}; margin:0 0 .7rem 0; }}
+.pbar {{ background:#E8EDF5; border-radius:999px; height:8px; overflow:hidden; }}
+.pbar > span {{ display:block; height:100%; border-radius:999px; }}
+.prow {{ margin-bottom:.95rem; }}
+.prow .top {{ display:flex; justify-content:space-between; align-items:center; gap:.6rem;
+    font-size:.88rem; color:{TEXT}; margin-bottom:.3rem; }}
+.prow .name {{ font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; }}
+.prow .pct {{ color:{MUTED}; font-size:.8rem; }}
+.alert-card {{ border-radius:8px; padding:.6rem .85rem; margin-bottom:.55rem;
+    border-left:4px solid #1F6FEB; background:#EFF6FF; }}
+.alert-card.critical {{ background:#FEF2F2; border-left-color:#DC2626; }}
+.alert-card.warning {{ background:#FFFBEB; border-left-color:#F59E0B; }}
+.alert-card .t {{ font-weight:600; color:{TEXT}; font-size:.88rem; }}
+.alert-card .m {{ font-size:.82rem; color:{MUTED}; }}
+.alert-card .d {{ font-size:.72rem; color:#8A97AD; margin-top:.15rem; }}
+
+/* ---------- Tables ---------- */
+.table-wrap {{ overflow-x:auto; border:1px solid {BORDER}; border-radius:10px; }}
+table.dt {{ width:100%; border-collapse:collapse; font-size:.85rem; }}
+table.dt th {{ background:{NAVY}; color:#fff; text-align:left; padding:.6rem .8rem;
+    font-weight:600; white-space:nowrap; }}
+table.dt td {{ padding:.55rem .8rem; border-bottom:1px solid {BORDER}; color:{TEXT}; }}
+table.dt tr:last-child td {{ border-bottom:0; }}
+table.dt tr:nth-child(even) td {{ background:#F8FAFD; }}
+
+/* ---------- Evidence review ---------- */
+.rev-head {{ display:flex; justify-content:space-between; align-items:center; gap:1rem; margin-bottom:.5rem; }}
+.rev-title {{ font-weight:700; font-size:1.05rem; color:{TEXT}; }}
+.banner {{ display:flex; gap:.85rem; align-items:center; border-radius:12px; padding:.85rem 1.1rem; margin-bottom:.6rem; }}
+.banner .big {{ width:44px; height:44px; border-radius:50%; display:flex; align-items:center;
+    justify-content:center; font-size:1.3rem; color:#fff; flex:none; }}
+.banner .bt {{ font-weight:700; font-size:1.05rem; }}
+.banner .bs {{ font-size:.82rem; color:{MUTED}; }}
+.banner.ok {{ background:#ECFDF3; border:1px solid #BFE8CF; }}
+.banner.ok .big {{ background:#16A34A; }} .banner.ok .bt {{ color:#15803D; }}
+.banner.wait {{ background:#FFF8EB; border:1px solid #F7D9A4; }}
+.banner.wait .big {{ background:#F59E0B; }} .banner.wait .bt {{ color:#B45309; }}
+.banner.bad {{ background:#FEF2F2; border:1px solid #F5C2C2; }}
+.banner.bad .big {{ background:#DC2626; }} .banner.bad .bt {{ color:#B91C1C; }}
+.stepper {{ display:flex; gap:.5rem; margin:.4rem 0 .8rem 0; flex-wrap:wrap; }}
+.step {{ flex:1; min-width:120px; border:1px solid {BORDER}; border-radius:10px; padding:.5rem .65rem; background:#fff; }}
+.step .n {{ font-size:.7rem; color:{MUTED}; }}
+.step .s {{ font-weight:600; font-size:.84rem; color:{TEXT}; }}
+.step.done {{ background:#ECFDF3; border-color:#BFE8CF; }} .step.done .s {{ color:#17794A; }}
+.step.active {{ background:#E6F0FF; border-color:#9CC2FF; }} .step.active .s {{ color:#1B5BC8; }}
+.step.bad {{ background:#FEF2F2; border-color:#F5C2C2; }} .step.bad .s {{ color:#B53030; }}
+.proof {{ border:1px solid {BORDER}; border-radius:10px; margin:.4rem 0 .8rem 0; }}
+.proof .hd {{ padding:.55rem .9rem; font-weight:600; font-size:.85rem; border-bottom:1px solid {BORDER};
+    color:{TEXT}; background:#FAFBFE; border-radius:10px 10px 0 0; }}
+.proof .row {{ display:flex; justify-content:space-between; gap:1rem; padding:.6rem .9rem;
+    border-bottom:1px solid {BORDER}; font-size:.86rem; }}
+.proof .row:last-child {{ border-bottom:0; }}
+.proof .k {{ color:{MUTED}; flex:none; min-width:130px; }}
+.proof .v {{ color:{TEXT}; text-align:right; word-break:break-word; }}
+[class*="st-key-approve_ev_"] button {{ background:#16A34A !important; border:0 !important; color:#fff !important; }}
+[class*="st-key-approve_ev_"] button * {{ color:#fff !important; }}
+[class*="st-key-approve_ev_"] button:hover {{ background:#15803D !important; }}
+[class*="st-key-reject_ev_"] button {{ background:#fff !important; border:1px solid #F2B8B8 !important; }}
+[class*="st-key-reject_ev_"] button * {{ color:#B53030 !important; }}
 </style>
 """
 
@@ -174,6 +261,136 @@ def login_hero():
         '<h2>Government Order &amp; Document Tracker</h2>'
         '<p>Sign in with your official account to continue</p></div>',
         unsafe_allow_html=True)
+
+
+# =====================================================
+# UI COMPONENTS (cards, pills, progress bars, alerts, tables)
+# =====================================================
+
+def _esc(value):
+    """Make any text safe to place inside HTML."""
+    return _html.escape("" if value is None else str(value))
+
+
+_KPI_STYLES = {
+    "Total Documents": ("📄", "blue"), "Total Tasks": ("📋", "blue"),
+    "Total Assignments": ("🗂️", "blue"), "Assigned Tasks": ("📌", "blue"),
+    "In Progress": ("⏳", "blue"), "Completed": ("✅", "green"),
+    "Approved": ("✅", "green"), "Extracted": ("🧾", "green"),
+    "Pending": ("🕒", "orange"), "Pending Review": ("🕒", "orange"),
+    "Waiting for review": ("🕒", "orange"), "Evidence Waiting Review": ("🕒", "orange"),
+    "Overdue": ("⚠️", "red"), "Rejected": ("⛔", "red"),
+    "Unassigned": ("👤", "grey"), "Awaiting Assignment": ("👤", "grey"),
+    "Other Statuses": ("📎", "grey"), "Total Evidence": ("📎", "blue"),
+    "Total Users": ("👥", "blue"), "Active Users": ("🟢", "green"),
+    "Inactive Users": ("⚪", "grey"),
+}
+
+
+def kpi(col, label, value, sub=None, icon=None, tone=None):
+    """A KPI card: label, big number, small note and an icon."""
+
+    default_icon, default_tone = _KPI_STYLES.get(label, ("📊", "blue"))
+
+    shown = (
+        f"{value:,}"
+        if isinstance(value, int) and not isinstance(value, bool)
+        else value
+    )
+
+    sub_html = f'<div class="sub">{_esc(sub)}</div>' if sub else ""
+
+    col.markdown(
+        f'<div class="kpi tone-{tone or default_tone}">'
+        f'<div><div class="label">{_esc(label)}</div>'
+        f'<div class="value">{_esc(shown)}</div>{sub_html}</div>'
+        f'<div class="icon">{icon or default_icon}</div></div>',
+        unsafe_allow_html=True
+    )
+
+
+def pill(text_value, tone="grey"):
+    return f'<span class="pill {tone}">{_esc(text_value)}</span>'
+
+
+_STATUS_PILLS = {
+    "COMPLETED": ("Completed", "green"), "IN_PROGRESS": ("In Progress", "blue"),
+    "PENDING": ("Pending", "orange"), "UNASSIGNED": ("Unassigned", "grey"),
+    "SUBMITTED": ("Waiting for review", "orange"), "APPROVED": ("Approved", "green"),
+    "REJECTED": ("Changes requested", "red"), "EXTRACTED": ("Extracted", "green"),
+    "UPLOADED": ("Uploaded", "blue"), "PENDING_REVIEW": ("Pending review", "orange"),
+}
+
+
+def status_pill(raw):
+
+    label, tone = _STATUS_PILLS.get(
+        str(raw or "").upper(),
+        (str(raw or "-").replace("_", " ").title(), "grey")
+    )
+
+    return pill(label, tone)
+
+
+def progress_row(name, percent, colour, pill_html=""):
+
+    percent = max(0, min(100, int(round(percent))))
+
+    return (
+        f'<div class="prow"><div class="top"><span class="name">{_esc(name)}</span>'
+        f'<span class="pct">{percent}%</span>{pill_html}</div>'
+        f'<div class="pbar"><span style="width:{percent}%;background:{colour}"></span></div></div>'
+    )
+
+
+def alert_card(kind, title, message, when=None):
+
+    when_html = f'<div class="d">{_esc(when)}</div>' if when else ""
+
+    return (
+        f'<div class="alert-card {kind}"><div class="t">{_esc(title)}</div>'
+        f'<div class="m">{_esc(message)}</div>{when_html}</div>'
+    )
+
+
+def stepper_html(steps):
+    """steps: list of (label, state); state is done, active, bad or todo."""
+
+    parts = []
+
+    for number, (label, state) in enumerate(steps, 1):
+        mark = {"done": "✓", "active": "●", "bad": "✕"}.get(state, "○")
+        parts.append(
+            f'<div class="step {state}"><div class="n">Step {number}</div>'
+            f'<div class="s">{mark} {_esc(label)}</div></div>'
+        )
+
+    return '<div class="stepper">' + "".join(parts) + "</div>"
+
+
+def html_table(headers, rows):
+    """rows: lists of cells that are already safe HTML (use _esc for text)."""
+
+    head = "".join(f"<th>{_esc(h)}</th>" for h in headers)
+
+    body = "".join(
+        "<tr>" + "".join(f"<td>{cell}</td>" for cell in row) + "</tr>"
+        for row in rows
+    )
+
+    return (
+        '<div class="table-wrap"><table class="dt"><thead><tr>'
+        f"{head}</tr></thead><tbody>{body}</tbody></table></div>"
+    )
+
+
+def greeting(name):
+
+    hour = datetime.now().hour
+
+    part = "morning" if hour < 12 else "afternoon" if hour < 17 else "evening"
+
+    return f"Good {part}, {name}"
 
 
 # =====================================================
@@ -337,8 +554,7 @@ def user_management_page(user):
                     [
                         "Department Officer",
                         "District Administrator",
-                        "District Department Officer",
-                        "Field Officer"
+                        "District Department Officer"
                     ],
                     key="new_user_role"
                 )
@@ -463,9 +679,9 @@ def user_management_page(user):
 
                     col1, col2, col3 = st.columns(3)
 
-                    col1.metric("Total Users", total_users)
-                    col2.metric("Active Users", active_users)
-                    col3.metric("Inactive Users", inactive_users)
+                    kpi(col1, "Total Users", total_users)
+                    kpi(col2, "Active Users", active_users)
+                    kpi(col3, "Inactive Users", inactive_users)
 
 
                     # -----------------------------------------
@@ -903,6 +1119,11 @@ def _processing_section(user):
                 ):
                     process_document(user, record["document_id"])
 
+                    log_audit(
+                        user, "AI_EXTRACTION_COMPLETED", "document",
+                        record["document_id"]
+                    )
+
                 st.session_state.upload_flash = (
                     "success",
                     "AI extraction complete. Open AI Review & Approval "
@@ -1023,6 +1244,11 @@ def document_upload_page(user):
                             {"u": user["user_id"]}
                         ).scalar_one()
 
+                    log_audit(
+                        user, "DOCUMENT_UPLOADED", "document",
+                        new_document_id, title
+                    )
+
                     try:
 
                         with st.spinner(
@@ -1030,6 +1256,11 @@ def document_upload_page(user):
                             "with AI. This can take a minute or two..."
                         ):
                             process_document(user, new_document_id)
+
+                            log_audit(
+                                user, "AI_EXTRACTION_COMPLETED", "document",
+                                new_document_id
+                            )
 
                         st.success(
                             "AI extraction complete. Open AI Review & "
@@ -1100,9 +1331,9 @@ def document_list_page(user):
         )
 
         col1, col2, col3 = st.columns(3)
-        col1.metric("Total Documents", total_docs)
-        col2.metric("Extracted", extracted_docs)
-        col3.metric("Other Statuses", total_docs - extracted_docs)
+        kpi(col1, "Total Documents", total_docs)
+        kpi(col2, "Extracted", extracted_docs)
+        kpi(col3, "Other Statuses", total_docs - extracted_docs)
 
         # ---- Search and filters ----
         search_col, category_col, status_col = st.columns([2, 1, 1])
@@ -1236,6 +1467,492 @@ def document_list_page(user):
 
 
 # =====================================================
+# AUDIT TRAIL, NOTIFICATIONS AND ESCALATION
+# =====================================================
+#
+# Rules (change the two numbers below to change the behaviour):
+#   - Reminder: a task not yet completed gets a reminder this many
+#     days before its due date.
+#   - Overdue: when the due date has passed, the officer and the
+#     District Administrator are told.
+#   - Escalation: when a task is overdue by this many days, the State
+#     Administrator and the Department Officer are also told.
+
+REMINDER_DAYS_BEFORE_DUE = 3
+ESCALATE_TO_STATE_AFTER_DAYS = 7
+
+
+_AUDIT_TABLE_SQL = """CREATE TABLE IF NOT EXISTS audit_events (
+    event_id INT AUTO_INCREMENT PRIMARY KEY,
+    actor_user_id INT NULL,
+    actor_name VARCHAR(150) NULL,
+    actor_role VARCHAR(80) NULL,
+    action VARCHAR(80) NOT NULL,
+    record_type VARCHAR(60) NULL,
+    record_id INT NULL,
+    details VARCHAR(500) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_audit_created (created_at)
+)"""
+
+_NOTIFICATION_TABLE_SQL = """CREATE TABLE IF NOT EXISTS user_notifications (
+    notification_id INT AUTO_INCREMENT PRIMARY KEY,
+    recipient_user_id INT NOT NULL,
+    category VARCHAR(40) NOT NULL,
+    message VARCHAR(500) NOT NULL,
+    assignment_id INT NULL,
+    dedupe_key VARCHAR(120) NULL,
+    is_read TINYINT(1) NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_notification_dedupe (recipient_user_id, dedupe_key),
+    INDEX idx_notification_user (recipient_user_id, is_read)
+)"""
+
+TRACKING_SETUP_SQL = _AUDIT_TABLE_SQL + ";\n\n" + _NOTIFICATION_TABLE_SQL + ";"
+
+
+@st.cache_resource(show_spinner=False)
+def _ensure_tracking_tables():
+    """Make sure the audit and notification tables exist.
+
+    Tables that already exist are left alone, so the database user does
+    not need permission to create tables once they have been created."""
+
+    from sqlalchemy import inspect as sa_inspect
+
+    existing = set(sa_inspect(engine).get_table_names())
+
+    with engine.begin() as conn:
+
+        if "audit_events" not in existing:
+            conn.execute(text(_AUDIT_TABLE_SQL))
+
+        if "user_notifications" not in existing:
+            conn.execute(text(_NOTIFICATION_TABLE_SQL))
+
+    return True
+
+
+def _show_tracking_setup_help(error_text):
+    """Explain a missing-table problem and show the commands to fix it."""
+
+    if "denied" in error_text.lower():
+        st.error(
+            "The database user used by this app is not allowed to create "
+            "the two tables that store the audit log and alerts."
+        )
+    else:
+        st.error(f"The audit and alert tables could not be set up: {error_text}")
+
+    st.markdown(
+        "Ask whoever manages the database (or open MySQL as an administrator, "
+        "such as the `root` user) to run these commands once. Then refresh "
+        "this page."
+    )
+
+    st.code(TRACKING_SETUP_SQL, language="sql")
+
+
+def _tracking_setup_problem():
+    """Return None when the tables are ready, otherwise the error text."""
+
+    try:
+        _ensure_tracking_tables()
+        return None
+    except Exception as error:
+        return str(error)
+
+
+def log_audit(user, action, record_type=None, record_id=None, details=None):
+    """Record an important action. Never stops the real work if it fails."""
+
+    try:
+
+        _ensure_tracking_tables()
+
+        with engine.begin() as conn:
+            conn.execute(
+                text("""
+                    INSERT INTO audit_events (
+                        actor_user_id, actor_name, actor_role,
+                        action, record_type, record_id, details
+                    )
+                    VALUES (
+                        :uid, :name, :role,
+                        :action, :rtype, :rid, :details
+                    )
+                """),
+                {
+                    "uid": user.get("user_id") if user else None,
+                    "name": user.get("full_name") if user else None,
+                    "role": user.get("role_name") if user else None,
+                    "action": action,
+                    "rtype": record_type,
+                    "rid": record_id,
+                    "details": (str(details)[:500] if details else None)
+                }
+            )
+
+    except Exception:
+        pass
+
+
+def notify(recipient_ids, category, message, assignment_id=None, dedupe_key=None):
+    """Send an in-app notification. A dedupe key stops repeats."""
+
+    try:
+
+        _ensure_tracking_tables()
+
+        with engine.begin() as conn:
+            for recipient_id in set(r for r in recipient_ids if r):
+                conn.execute(
+                    text("""
+                        INSERT IGNORE INTO user_notifications (
+                            recipient_user_id, category, message,
+                            assignment_id, dedupe_key
+                        )
+                        VALUES (:r, :c, :m, :a, :d)
+                    """),
+                    {
+                        "r": recipient_id,
+                        "c": category,
+                        "m": str(message)[:500],
+                        "a": assignment_id,
+                        "d": dedupe_key
+                    }
+                )
+
+    except Exception:
+        pass
+
+
+def _short(value, limit=80):
+
+    value = str(value or "").strip()
+
+    return value if len(value) <= limit else value[:limit - 3] + "..."
+
+
+def _users_with_role(role_name, district_id=None, department_id=None):
+    """User ids of active users with a role (optionally in a district/department)."""
+
+    sql = """
+        SELECT u.user_id
+        FROM users u
+        JOIN roles r ON u.role_id = r.role_id
+        WHERE r.role_name = :role
+          AND u.is_active = 1
+    """
+
+    params = {"role": role_name}
+
+    if district_id is not None:
+        sql += " AND u.district_id = :district_id"
+        params["district_id"] = district_id
+
+    if department_id is not None:
+        sql += " AND u.department_id = :department_id"
+        params["department_id"] = department_id
+
+    try:
+        with engine.connect() as conn:
+            return [row[0] for row in conn.execute(text(sql), params)]
+    except Exception:
+        return []
+
+
+def _assigned_officer_id(assignment_id):
+
+    try:
+        with engine.connect() as conn:
+            return conn.execute(
+                text("""
+                    SELECT assigned_user_id
+                    FROM task_assignments
+                    WHERE assignment_id = :a
+                """),
+                {"a": assignment_id}
+            ).scalar_one_or_none()
+    except Exception:
+        return None
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def run_deadline_checks():
+    """Create reminders, overdue alerts and escalations.
+
+    Safe to run often: each alert is created only once. Runs at most
+    once every 10 minutes."""
+
+    try:
+
+        _ensure_tracking_tables()
+
+        with engine.connect() as conn:
+            rows = conn.execute(text("""
+                SELECT
+                    ta.assignment_id,
+                    ta.due_date,
+                    ta.assigned_user_id,
+                    ta.district_id,
+                    ta.department_id,
+                    t.action_description,
+                    d.district_name,
+                    u.full_name AS officer
+                FROM task_assignments ta
+                JOIN tasks t ON ta.task_id = t.task_id
+                JOIN districts d ON ta.district_id = d.district_id
+                LEFT JOIN users u ON ta.assigned_user_id = u.user_id
+                WHERE ta.due_date IS NOT NULL
+                  AND ta.status <> 'COMPLETED'
+            """)).mappings().all()
+
+    except Exception:
+        return 0
+
+    today = datetime.now().date()
+
+    district_admins = {}
+
+    handled = 0
+
+    for row in rows:
+
+        due = pd.to_datetime(row["due_date"], errors="coerce")
+
+        if pd.isna(due):
+            continue
+
+        due_date = due.date()
+
+        days_left = (due_date - today).days
+
+        task_text = _short(row["action_description"])
+
+        assignment_id = row["assignment_id"]
+
+        officer_id = row["assigned_user_id"]
+
+        district = row["district_name"]
+
+        if row["district_id"] not in district_admins:
+            district_admins[row["district_id"]] = _users_with_role(
+                "District Administrator",
+                district_id=row["district_id"]
+            )
+
+        admins = district_admins[row["district_id"]]
+
+        if 0 <= days_left <= REMINDER_DAYS_BEFORE_DUE:
+
+            when = "today" if days_left == 0 else f"in {days_left} day(s)"
+
+            note = "" if officer_id else " No officer has been assigned yet."
+
+            notify(
+                [officer_id] if officer_id else admins,
+                "REMINDER",
+                f"Reminder: \"{task_text}\" ({district}) is due {when}, "
+                f"on {due_date:%d %b %Y}.{note}",
+                assignment_id,
+                f"reminder:{assignment_id}:{due_date}"
+            )
+
+            handled += 1
+
+        elif days_left < 0:
+
+            days_late = -days_left
+
+            notify(
+                [officer_id] + admins,
+                "OVERDUE",
+                f"Overdue: \"{task_text}\" ({district}) was due on "
+                f"{due_date:%d %b %Y}. Assigned to: "
+                f"{row['officer'] or 'no officer'}.",
+                assignment_id,
+                f"overdue:{assignment_id}:{due_date}"
+            )
+
+            handled += 1
+
+            if days_late >= ESCALATE_TO_STATE_AFTER_DAYS:
+
+                notify(
+                    _users_with_role("State Administrator")
+                    + _users_with_role(
+                        "Department Officer",
+                        department_id=row["department_id"]
+                    ),
+                    "ESCALATION",
+                    f"Escalation: \"{task_text}\" ({district}) is "
+                    f"{days_late} days overdue.",
+                    assignment_id,
+                    f"escalate:{assignment_id}:{due_date}"
+                )
+
+    return handled
+
+
+def render_notification_bell(user):
+    """Bell with unread count at the top of the page."""
+
+    try:
+
+        _ensure_tracking_tables()
+
+        with engine.connect() as conn:
+
+            unread = conn.execute(
+                text("""
+                    SELECT COUNT(*)
+                    FROM user_notifications
+                    WHERE recipient_user_id = :u AND is_read = 0
+                """),
+                {"u": user["user_id"]}
+            ).scalar_one()
+
+            items = conn.execute(
+                text("""
+                    SELECT notification_id, category, message,
+                           created_at, is_read
+                    FROM user_notifications
+                    WHERE recipient_user_id = :u
+                    ORDER BY notification_id DESC
+                    LIMIT 15
+                """),
+                {"u": user["user_id"]}
+            ).mappings().all()
+
+    except Exception:
+        return
+
+    icons = {
+        "REMINDER": "⏰", "OVERDUE": "🔴", "ESCALATION": "🚨",
+        "TASK": "📌", "EVIDENCE": "📎", "REVIEW": "✅"
+    }
+
+    _spacer, bell_column = st.columns([5, 1])
+
+    with bell_column:
+
+        with st.popover(f"🔔 {unread}" if unread else "🔔"):
+
+            if not items:
+
+                st.caption("No notifications yet.")
+
+            for item in items:
+
+                weight = "" if item["is_read"] else "**"
+
+                st.markdown(
+                    f"{icons.get(item['category'], '•')} "
+                    f"{weight}{item['message']}{weight}"
+                )
+
+                st.caption(f"{item['created_at']:%d %b %Y, %H:%M}")
+
+            if unread and st.button("Mark all as read", key="mark_all_read"):
+
+                with engine.begin() as conn:
+                    conn.execute(
+                        text("""
+                            UPDATE user_notifications
+                            SET is_read = 1
+                            WHERE recipient_user_id = :u
+                        """),
+                        {"u": user["user_id"]}
+                    )
+
+                st.rerun()
+
+
+def audit_log_page(user):
+
+    require_role(user, ["State Administrator"])
+
+    st.title("Audit Log")
+
+    st.caption("A record of important actions in the system")
+
+    try:
+
+        _ensure_tracking_tables()
+
+        with engine.connect() as conn:
+            rows = conn.execute(text("""
+                SELECT event_id, created_at, actor_name, actor_role,
+                       action, record_type, record_id, details
+                FROM audit_events
+                ORDER BY event_id DESC
+                LIMIT 1000
+            """)).mappings().all()
+
+    except Exception as error:
+
+        _show_tracking_setup_help(str(error))
+        return
+
+    if not rows:
+
+        st.info("No activity has been recorded yet.")
+        return
+
+    log_df = pd.DataFrame([dict(row) for row in rows])
+
+    search_col, action_col = st.columns([2, 1])
+
+    search_text = search_col.text_input(
+        "Search",
+        placeholder="Search by user or details...",
+        key="audit_search"
+    ).strip().lower()
+
+    actions = sorted(log_df["action"].dropna().unique().tolist())
+
+    chosen_action = action_col.selectbox(
+        "Action",
+        ["All Actions"] + actions,
+        format_func=lambda a: a.replace("_", " ").title(),
+        key="audit_action"
+    )
+
+    if search_text:
+        log_df = log_df[
+            log_df["actor_name"].fillna("").str.lower().str.contains(search_text)
+            | log_df["details"].fillna("").str.lower().str.contains(search_text)
+        ]
+
+    if chosen_action != "All Actions":
+        log_df = log_df[log_df["action"] == chosen_action]
+
+    display_df = pd.DataFrame({
+        "When": pd.to_datetime(log_df["created_at"]).dt.strftime("%d %b %Y, %H:%M"),
+        "User": log_df["actor_name"].fillna("-"),
+        "Role": log_df["actor_role"].fillna("-"),
+        "Action": log_df["action"].str.replace("_", " ").str.title(),
+        "Record": [
+            f"{t} #{i}" if t and pd.notna(i) else "-"
+            for t, i in zip(log_df["record_type"], log_df["record_id"])
+        ],
+        "Details": log_df["details"].fillna("-")
+    })
+
+    st.caption(f"Showing {len(display_df)} of the latest 1000 events")
+
+    st.dataframe(display_df, hide_index=True, width="stretch")
+
+    st.download_button(
+        "Export log (CSV)",
+        data=display_df.to_csv(index=False).encode("utf-8"),
+        file_name="audit_log.csv",
+        mime="text/csv"
+    )
+
+
+# =====================================================
 # TASK GENERATION HELPERS (specific districts supported)
 # =====================================================
 
@@ -1360,7 +2077,11 @@ def _create_assignments_for_districts(user, extraction_id, district_ids):
                         FROM users
                         WHERE district_id = :district_id
                           AND department_id = :department_id
-                          AND role_id = 4
+                          AND role_id = (
+                              SELECT role_id
+                              FROM roles
+                              WHERE role_name = 'District Department Officer'
+                          )
                           AND is_active = 1
                         ORDER BY user_id
                         LIMIT 1
@@ -1446,6 +2167,30 @@ def generate_tasks_and_assignments(user, extraction_id):
     if assignment_count == 0:
         _create_assignments_for_districts(user, extraction_id, district_ids)
 
+        try:
+            with engine.connect() as conn:
+                auto_assigned = conn.execute(
+                    text("""
+                        SELECT ta.assignment_id, ta.assigned_user_id,
+                               t.action_description
+                        FROM task_assignments ta
+                        JOIN tasks t ON ta.task_id = t.task_id
+                        WHERE t.extraction_id = :e
+                          AND ta.assigned_user_id IS NOT NULL
+                    """),
+                    {"e": extraction_id}
+                ).mappings().all()
+
+            for item in auto_assigned:
+                notify(
+                    [item["assigned_user_id"]], "TASK",
+                    "New task assigned: "
+                    f"\"{_short(item['action_description'])}\"",
+                    item["assignment_id"]
+                )
+        except Exception:
+            pass
+
     with engine.connect() as conn:
         final_tasks = conn.execute(
             text(count_tasks), {"e": extraction_id}
@@ -1454,7 +2199,80 @@ def generate_tasks_and_assignments(user, extraction_id):
             text(count_assignments), {"e": extraction_id}
         ).scalar_one()
 
+    log_audit(
+        user, "TASKS_CREATED", "extraction", extraction_id,
+        f"{final_tasks} task(s), {final_assignments} assignment(s)"
+    )
+
     return final_tasks, final_assignments
+
+
+def _clean_deadlines(lines):
+    """Find the real dates inside deadline text, even when they have labels.
+
+    Example: "Final report submission by DEO, Puri: 10 December 2026"
+    becomes "10 December 2026". Dates are returned latest first, because
+    task creation uses the first date in the list (the final deadline).
+    """
+
+    month_names = (
+        "january|february|march|april|may|june|july|august|"
+        "september|october|november|december|"
+        "jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec"
+    )
+
+    day_month_year = re.compile(
+        r"\b(\d{1,2})(?:st|nd|rd|th)?\s+(" + month_names + r")\.?,?\s+(\d{4})\b",
+        re.IGNORECASE
+    )
+
+    month_day_year = re.compile(
+        r"\b(" + month_names + r")\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b",
+        re.IGNORECASE
+    )
+
+    iso_date = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
+
+    slash_date = re.compile(r"\b(\d{1,2})/(\d{1,2})/(\d{4})\b")
+
+    month_numbers = {
+        name: number for number, name in enumerate(
+            ["jan", "feb", "mar", "apr", "may", "jun",
+             "jul", "aug", "sep", "oct", "nov", "dec"], start=1
+        )
+    }
+
+    found = set()
+
+    def add(year, month, day):
+        try:
+            found.add(datetime(int(year), int(month), int(day)).date())
+        except ValueError:
+            pass  # not a real date, such as 31 February
+
+    if isinstance(lines, str):
+        lines = [lines]
+
+    for line in lines or []:
+
+        text_line = str(line)
+
+        for day, month, year in day_month_year.findall(text_line):
+            add(year, month_numbers[month[:3].lower()], day)
+
+        for month, day, year in month_day_year.findall(text_line):
+            add(year, month_numbers[month[:3].lower()], day)
+
+        for year, month, day in iso_date.findall(text_line):
+            add(year, month, day)
+
+        for day, month, year in slash_date.findall(text_line):
+            add(year, month, day)
+
+    return [
+        d.strftime("%d %B %Y")
+        for d in sorted(found, reverse=True)
+    ]
 
 
 def _task_creation_section(user):
@@ -1589,6 +2407,33 @@ def ai_review_page(user):
                 f"Status: {details['review_status']}"
             )
 
+            important_fields = {
+                "document_title": "Title",
+                "order_number": "Order number",
+                "issuing_authority": "Issuing authority",
+                "issue_date": "Issue date",
+                "deadline": "Deadline",
+                "responsible_authority": "Responsible authority",
+                "district_applicability": "District applicability",
+                "required_actions": "Required actions"
+            }
+
+            missing_fields = [
+                label for key, label in important_fields.items()
+                if not ai_data.get(key)
+                or (
+                    isinstance(ai_data.get(key), str)
+                    and not ai_data.get(key).strip()
+                )
+            ]
+
+            if missing_fields:
+                st.warning(
+                    "The AI could not find: " + ", ".join(missing_fields)
+                    + ". Please check the original PDF text and fill these "
+                    "in if needed."
+                )
+
             form_tab, text_tab = st.tabs(
                 ["Review & Edit", "Original PDF Text"]
             )
@@ -1639,6 +2484,9 @@ def ai_review_page(user):
 
                     deadlines = st.text_area(
                         "Deadline (one per line)",
+                        help="Labels are fine. When you save, the dates are "
+                             "picked out and the latest date is used as the "
+                             "order deadline.",
                         value=to_text(ai_data.get("deadline"))
                     )
 
@@ -1675,11 +2523,7 @@ def ai_review_page(user):
                         "order_number": order_number.strip() or None,
                         "issuing_authority": issuing_authority.strip() or None,
                         "issue_date": issue_date.strip() or None,
-                        "deadline": [
-                            item.strip()
-                            for item in deadlines.splitlines()
-                            if item.strip()
-                        ],
+                        "deadline": _clean_deadlines(deadlines.splitlines()),
                         "responsible_authority": [
                             item.strip()
                             for item in responsible_authorities.splitlines()
@@ -1701,7 +2545,20 @@ def ai_review_page(user):
                         reviewed_content
                     )
 
+                    log_audit(
+                        user, "EXTRACTION_CORRECTED", "extraction", selected_id
+                    )
+
                     st.success("Corrections saved successfully.")
+
+                    if deadlines.strip() and not _clean_deadlines(
+                        deadlines.splitlines()
+                    ):
+                        st.warning(
+                            "No valid date was found in the Deadline box, so "
+                            "tasks will have no due date. Use a date such as "
+                            "10 December 2026."
+                        )
 
                 # ---------- Final decision ----------
                 st.info(
@@ -1734,6 +2591,11 @@ def ai_review_page(user):
                             st.error(str(error))
 
                         else:
+
+                            log_audit(
+                                user, "EXTRACTION_APPROVED", "extraction",
+                                selected_id
+                            )
 
                             try:
 
@@ -1776,6 +2638,11 @@ def ai_review_page(user):
                             user,
                             selected_id,
                             "REJECTED"
+                        )
+
+                        log_audit(
+                            user, "EXTRACTION_REJECTED", "extraction",
+                            selected_id
                         )
 
                         st.session_state.review_flash = (
@@ -1924,10 +2791,10 @@ def district_department_officer_dashboard(user):
 
     col1, col2, col3, col4 = st.columns(4)
 
-    col1.metric("Assigned Tasks", len(assignments))
-    col2.metric("Pending", count_status("PENDING"))
-    col3.metric("In Progress", count_status("IN_PROGRESS"))
-    col4.metric("Completed", count_status("COMPLETED"))
+    kpi(col1, "Assigned Tasks", len(assignments))
+    kpi(col2, "Pending", count_status("PENDING"))
+    kpi(col3, "In Progress", count_status("IN_PROGRESS"))
+    kpi(col4, "Completed", count_status("COMPLETED"))
 
     if rejected_count:
         st.error(
@@ -1987,7 +2854,7 @@ def district_department_officer_dashboard(user):
                     {
                         "Task": a["action_description"],
                         "Government Order": a["document_title"],
-                        "Due Date": a["due_date"] or "Not specified",
+                        "Due Date": str(a["due_date"]) if a["due_date"] else "Not specified",
                         "Status": _status_label(a["assignment_status"])
                     }
                     for a in filtered
@@ -2071,7 +2938,7 @@ def district_department_officer_dashboard(user):
                                 )
 
                                 uploaded_evidence = st.file_uploader(
-                                    "Attach Evidence (Optional)",
+                                    "Attach Evidence (required to mark as Completed)",
                                     type=["pdf", "docx", "jpg", "jpeg", "png"],
                                     key=f"evidence_{task['assignment_id']}"
                                 )
@@ -2085,6 +2952,22 @@ def district_department_officer_dashboard(user):
                                 if submit_update:
 
                                     try:
+
+                                        existing_evidence = latest_records.get(task["assignment_id"])
+
+                                        evidence_on_file = bool(existing_evidence) and (
+                                            existing_evidence["evidence_status"] or "SUBMITTED"
+                                        ) in ("SUBMITTED", "APPROVED")
+
+                                        if (
+                                            new_status == "COMPLETED"
+                                            and uploaded_evidence is None
+                                            and not evidence_on_file
+                                        ):
+                                            raise ValueError(
+                                                "Please attach evidence before marking the task "
+                                                "as completed."
+                                            )
 
                                         evidence_path = None
 
@@ -2104,6 +2987,30 @@ def district_department_officer_dashboard(user):
                                         )
 
                                         _mark_new_evidence_as_submitted()
+
+                                        log_audit(
+                                            user, "TASK_STATUS_UPDATED", "assignment",
+                                            task["assignment_id"], f"Status set to {new_status}"
+                                        )
+
+                                        if evidence_path:
+
+                                            log_audit(
+                                                user, "EVIDENCE_SUBMITTED", "assignment",
+                                                task["assignment_id"]
+                                            )
+
+                                            notify(
+                                                _users_with_role(
+                                                    "District Administrator",
+                                                    district_id=user["district_id"]
+                                                ),
+                                                "EVIDENCE",
+                                                "Evidence submitted for "
+                                                f"\"{_short(task['action_description'])}\" by "
+                                                f"{user['full_name']}. Waiting for your review.",
+                                                task["assignment_id"]
+                                            )
 
                                         st.session_state.officer_flash = (
                                             "success",
@@ -2167,40 +3074,7 @@ def district_department_officer_dashboard(user):
 
                 with st.container(border=True):
 
-                    st.subheader("Evidence Details")
-
-                    st.write("**Task:**", record["action_description"])
-                    st.write("**Government Order:**", record["document_title"])
-                    st.write(
-                        "**Your Remarks:**",
-                        record["remarks"] or "No remarks"
-                    )
-                    st.write("**Review Status:**", _evidence_label(status))
-
-                    if status == "REJECTED":
-
-                        st.error(
-                            "Rejected by the District Administrator: "
-                            + (record["review_remarks"] or "No remarks provided.")
-                        )
-
-                    elif status == "APPROVED":
-
-                        st.success(
-                            "Approved by the District Administrator."
-                        )
-
-                    else:
-
-                        st.info("Waiting for administrator review.")
-
-                    if record["reviewed_at"]:
-                        st.caption(f"Reviewed at: {record['reviewed_at']}")
-
-                    _evidence_download_button(
-                        record,
-                        f"download_evidence_{record['update_id']}"
-                    )
+                    render_evidence_card(user, record, "view", "officer")
 
                     latest_record = latest_records[record["assignment_id"]]
 
@@ -2265,6 +3139,23 @@ def district_department_officer_dashboard(user):
                                             remarks=resubmission_remarks
                                         )
 
+                                        log_audit(
+                                            user, "EVIDENCE_RESUBMITTED", "assignment",
+                                            record["assignment_id"]
+                                        )
+
+                                        notify(
+                                            _users_with_role(
+                                                "District Administrator",
+                                                district_id=user["district_id"]
+                                            ),
+                                            "EVIDENCE",
+                                            "Corrected evidence submitted for "
+                                            f"\"{_short(record['action_description'])}\". "
+                                            "Waiting for your review.",
+                                            record["assignment_id"]
+                                        )
+
                                         st.session_state.officer_flash = (
                                             "success",
                                             message
@@ -2298,16 +3189,16 @@ def district_administrator_dashboard(user):
 
     col1, col2, col3, col4 = st.columns(4)
 
-    col1.metric("Total Tasks", summary["total_tasks"])
-    col2.metric("Total Assignments", summary["total_assignments"])
-    col3.metric("In Progress", summary["in_progress_assignments"])
-    col4.metric("Completed", summary["completed_assignments"])
+    kpi(col1, "Total Tasks", summary["total_tasks"])
+    kpi(col2, "Total Assignments", summary["total_assignments"])
+    kpi(col3, "In Progress", summary["in_progress_assignments"])
+    kpi(col4, "Completed", summary["completed_assignments"])
 
     col5, col6, col7 = st.columns(3)
 
-    col5.metric("Pending", summary["pending_assignments"])
-    col6.metric("Unassigned", summary["unassigned_assignments"])
-    col7.metric("Overdue", summary["overdue_assignments"])
+    kpi(col5, "Pending", summary["pending_assignments"])
+    kpi(col6, "Unassigned", summary["unassigned_assignments"])
+    kpi(col7, "Overdue", summary["overdue_assignments"])
 
     waiting = sum(
         1 for r in evidence_records
@@ -2400,98 +3291,7 @@ def district_administrator_dashboard(user):
 
                 with detail_col:
 
-                    with st.container(border=True):
-
-                        st.subheader("Evidence Details")
-
-                        st.write("**Task:**", record["action_description"])
-                        st.write(
-                            "**Government Order:**",
-                            record["document_title"]
-                        )
-                        st.write("**Uploaded By:**", record["uploaded_by"])
-                        st.write(
-                            "**Officer Remarks:**",
-                            record["remarks"] or "No remarks"
-                        )
-                        st.write("**Status:**", _evidence_label(status))
-
-                        _evidence_download_button(
-                            record,
-                            f"admin_evidence_{record['update_id']}"
-                        )
-
-                        if status == "SUBMITTED":
-
-                            with st.form(
-                                key=f"review_form_{record['update_id']}"
-                            ):
-
-                                review_remarks = st.text_area(
-                                    "Review Remarks",
-                                    placeholder=(
-                                        "Required if you reject the evidence"
-                                    )
-                                )
-
-                                approve_col, reject_col = st.columns(2)
-
-                                approve = approve_col.form_submit_button(
-                                    "Approve Evidence",
-                                    type="primary",
-                                    width="stretch"
-                                )
-
-                                reject = reject_col.form_submit_button(
-                                    "Reject Evidence",
-                                    width="stretch"
-                                )
-
-                                if approve or reject:
-
-                                    if reject and not review_remarks.strip():
-
-                                        st.error(
-                                            "Please provide remarks before "
-                                            "rejecting evidence."
-                                        )
-
-                                    else:
-
-                                        success, message = review_task_evidence(
-                                            user=user,
-                                            update_id=record["update_id"],
-                                            decision=(
-                                                "APPROVED" if approve
-                                                else "REJECTED"
-                                            ),
-                                            review_remarks=review_remarks.strip()
-                                        )
-
-                                        if success:
-
-                                            st.session_state.admin_flash = (
-                                                "success",
-                                                message
-                                            )
-
-                                            st.rerun()
-
-                                        else:
-
-                                            st.error(message)
-
-                        else:
-
-                            st.write(
-                                "**Review Remarks:**",
-                                record["review_remarks"] or "No review remarks"
-                            )
-
-                            st.write(
-                                "**Reviewed At:**",
-                                record["reviewed_at"] or "Not reviewed"
-                            )
+                    render_evidence_card(user, record, "review", "da")
 
     # ---------------------------------------------
     # DISTRICT ASSIGNMENTS
@@ -2531,7 +3331,7 @@ def district_administrator_dashboard(user):
                             "Task": a["action_description"],
                             "Government Order": a["document_title"],
                             "Officer": a["assigned_officer"] or "Not assigned",
-                            "Due Date": a["due_date"] or "Not specified",
+                            "Due Date": str(a["due_date"]) if a["due_date"] else "Not specified",
                             "Status": _status_label(a["status"])
                         }
                         for a in shown
@@ -2539,6 +3339,921 @@ def district_administrator_dashboard(user):
                     hide_index=True,
                     width="stretch"
                 )
+
+
+# =====================================================
+# DASHBOARD SCREENS (new look)
+# =====================================================
+
+_ALERT_KINDS = {
+    "ESCALATION": ("critical", "Escalation"),
+    "OVERDUE": ("critical", "Overdue task"),
+    "REMINDER": ("warning", "Deadline reminder"),
+    "TASK": ("info", "New task"),
+    "EVIDENCE": ("info", "Evidence submitted"),
+    "REVIEW": ("info", "Evidence reviewed"),
+}
+
+
+def _go_to(page):
+    st.session_state.nav_page = page
+    st.rerun()
+
+
+def _unread_count(user_id):
+
+    try:
+        _ensure_tracking_tables()
+        with engine.connect() as conn:
+            return conn.execute(
+                text("""
+                    SELECT COUNT(*)
+                    FROM user_notifications
+                    WHERE recipient_user_id = :u AND is_read = 0
+                """),
+                {"u": user_id}
+            ).scalar_one()
+    except Exception:
+        return 0
+
+
+def _load_alerts(user, limit):
+
+    try:
+        _ensure_tracking_tables()
+        with engine.connect() as conn:
+            rows = conn.execute(
+                text("""
+                    SELECT notification_id, category, message,
+                           created_at, is_read
+                    FROM user_notifications
+                    WHERE recipient_user_id = :u
+                    ORDER BY notification_id DESC
+                    LIMIT :n
+                """),
+                {"u": user["user_id"], "n": limit}
+            ).mappings().all()
+        return [dict(row) for row in rows]
+    except Exception:
+        return []
+
+
+def _alert_cards_html(alerts):
+
+    cards = []
+
+    for item in alerts:
+
+        kind, title = _ALERT_KINDS.get(item["category"], ("info", "Notice"))
+
+        when = item["created_at"]
+        when_text = when.strftime("%d %b %Y, %H:%M") if hasattr(when, "strftime") else str(when)
+
+        cards.append(alert_card(kind, title, item["message"], when_text))
+
+    return "".join(cards)
+
+
+def _today():
+    return pd.Timestamp.today().normalize()
+
+
+def _is_overdue(assignment):
+
+    due = pd.to_datetime(assignment.get("due_date"), errors="coerce")
+
+    return bool(
+        pd.notna(due)
+        and due < _today()
+        and str(assignment.get("status") or "").upper() != "COMPLETED"
+    )
+
+
+def _district_performance(assignments):
+
+    stats = {}
+
+    for a in assignments:
+
+        name = a.get("district_name") or "-"
+
+        s = stats.setdefault(name, {
+            "total": 0, "COMPLETED": 0, "IN_PROGRESS": 0,
+            "PENDING": 0, "UNASSIGNED": 0, "overdue": 0
+        })
+
+        s["total"] += 1
+
+        status = str(a.get("status") or "").upper()
+
+        if status in s:
+            s[status] += 1
+
+        if _is_overdue(a):
+            s["overdue"] += 1
+
+    rows = []
+
+    for name, s in stats.items():
+
+        pct = round(s["COMPLETED"] * 100 / s["total"]) if s["total"] else 0
+
+        if s["total"] and s["COMPLETED"] == s["total"]:
+            label, tone = "Completed", "green"
+        elif s["overdue"] and pct < 50:
+            label, tone = "Escalate", "red"
+        elif s["overdue"] or s["UNASSIGNED"]:
+            label, tone = "Monitor", "orange"
+        else:
+            label, tone = "On track", "blue"
+
+        rows.append({"name": name, "pct": pct, "label": label, "tone": tone, **s})
+
+    rows.sort(key=lambda r: (-r["overdue"], r["pct"], r["name"]))
+
+    return rows
+
+
+def _order_progress(assignments):
+
+    groups = {}
+
+    for a in assignments:
+
+        title = a.get("document_title") or "Untitled order"
+
+        g = groups.setdefault(title, {"total": 0, "done": 0, "overdue": 0})
+
+        g["total"] += 1
+
+        if str(a.get("status") or "").upper() == "COMPLETED":
+            g["done"] += 1
+
+        if _is_overdue(a):
+            g["overdue"] += 1
+
+    result = []
+
+    for title, g in groups.items():
+
+        pct = round(g["done"] * 100 / g["total"]) if g["total"] else 0
+
+        if g["done"] == g["total"]:
+            label, tone, colour = "Completed", "green", "#1E9E5A"
+        elif g["overdue"]:
+            label, tone, colour = "Delayed", "red", "#DC2626"
+        elif pct >= 50:
+            label, tone, colour = "On Track", "green", "#1E9E5A"
+        else:
+            label, tone, colour = "In Progress", "orange", "#F2A33A"
+
+        result.append({
+            "title": title, "pct": pct, "label": label,
+            "tone": tone, "colour": colour, "overdue": g["overdue"]
+        })
+
+    result.sort(key=lambda r: (-r["overdue"], r["pct"], r["title"]))
+
+    return result[:6]
+
+
+def state_admin_dashboard(user):
+
+    import altair as alt
+
+    st.title(greeting(user["full_name"]))
+
+    st.caption("Government Order Management Dashboard")
+
+    try:
+        summary = get_task_monitoring_summary(user)
+        assignments = get_all_task_assignments(user)
+        evidence_records = get_task_evidence(user)
+    except Exception as error:
+        st.error(f"Unable to load the dashboard: {error}")
+        return
+
+    total_assignments = summary["total_assignments"]
+    completed = summary["completed_assignments"]
+    percent_done = (
+        round(completed * 100 / total_assignments) if total_assignments else 0
+    )
+    district_count = len({
+        a.get("district_name") for a in assignments if a.get("district_name")
+    })
+    waiting_evidence = sum(
+        1 for r in evidence_records
+        if (r.get("evidence_status") or "SUBMITTED") == "SUBMITTED"
+    )
+
+    c1, c2, c3, c4, c5 = st.columns(5)
+
+    kpi(c1, "Total Tasks", summary["total_tasks"],
+        sub=f"across {district_count} district(s)")
+    kpi(c2, "Total Assignments", total_assignments, sub="district-wise")
+    kpi(c3, "Completed", completed, sub=f"{percent_done}% completion")
+    kpi(c4, "In Progress", summary["in_progress_assignments"], sub="active")
+    kpi(c5, "Overdue", summary["overdue_assignments"], sub="past due date")
+
+    st.markdown('<div style="height:.5rem"></div>', unsafe_allow_html=True)
+
+    d1, d2, d3 = st.columns(3)
+
+    kpi(d1, "Pending", summary["pending_assignments"], sub="not started")
+    kpi(d2, "Awaiting Assignment", summary["unassigned_assignments"],
+        sub="need an officer")
+    kpi(d3, "Evidence Waiting Review", waiting_evidence,
+        sub="with district administrators")
+
+    st.markdown('<div style="height:.4rem"></div>', unsafe_allow_html=True)
+
+    overview_tab, evidence_tab = st.tabs(
+        ["Overview", "Evidence Monitoring"]
+    )
+
+    status_colors = {
+        "Completed": "#1E9E5A",
+        "In Progress": "#1F6FEB",
+        "Pending": "#F2A33A"
+    }
+
+    status_labels = {
+        "COMPLETED": "Completed",
+        "IN_PROGRESS": "In Progress",
+        "PENDING": "Pending"
+    }
+
+    # ---------------------------------------------
+    # OVERVIEW
+    # ---------------------------------------------
+
+    with overview_tab:
+
+        left, right = st.columns([1, 1.6])
+
+        with left:
+
+            with st.container(border=True):
+
+                st.markdown(
+                    '<div class="panel-title">Implementation Overview</div>'
+                    '<div class="panel-sub">Assignments by status</div>',
+                    unsafe_allow_html=True
+                )
+
+                counts = {
+                    "Completed": summary["completed_assignments"],
+                    "In Progress": summary["in_progress_assignments"],
+                    "Pending": summary["pending_assignments"]
+                }
+
+                total_counted = sum(counts.values())
+
+                if total_counted == 0:
+
+                    st.info("No task progress to show yet.")
+
+                else:
+
+                    donut_df = pd.DataFrame({
+                        "Status": list(counts.keys()),
+                        "Count": list(counts.values())
+                    })
+
+                    donut = alt.Chart(donut_df).mark_arc(
+                        innerRadius=70
+                    ).encode(
+                        theta="Count:Q",
+                        color=alt.Color(
+                            "Status:N",
+                            scale=alt.Scale(
+                                domain=list(status_colors.keys()),
+                                range=list(status_colors.values())
+                            ),
+                            legend=alt.Legend(title=None, orient="bottom")
+                        ),
+                        tooltip=["Status", "Count"]
+                    )
+
+                    centre_text = alt.Chart(
+                        pd.DataFrame({
+                            "t": [f"{round(counts['Completed'] * 100 / total_counted)}%"]
+                        })
+                    ).mark_text(
+                        size=28, fontWeight="bold", color="#0F1B33"
+                    ).encode(text="t:N")
+
+                    st.altair_chart(
+                        alt.layer(donut, centre_text).properties(height=260),
+                        width="stretch"
+                    )
+
+        with right:
+
+            with st.container(border=True):
+
+                st.markdown(
+                    '<div class="panel-title">District-wise Progress</div>'
+                    '<div class="panel-sub">Completed, in progress and pending '
+                    'assignments in each district</div>',
+                    unsafe_allow_html=True
+                )
+
+                rows = [
+                    {
+                        "District": a["district_name"],
+                        "Status": status_labels[str(a.get("status") or "").upper()]
+                    }
+                    for a in assignments
+                    if str(a.get("status") or "").upper() in status_labels
+                ]
+
+                if rows:
+
+                    district_df = (
+                        pd.DataFrame(rows)
+                        .groupby(["District", "Status"])
+                        .size()
+                        .reset_index(name="Count")
+                    )
+
+                    bars = alt.Chart(district_df).mark_bar().encode(
+                        y=alt.Y("District:N", title=None, sort="-x"),
+                        x=alt.X("Count:Q", title="Assignments"),
+                        color=alt.Color(
+                            "Status:N",
+                            scale=alt.Scale(
+                                domain=list(status_colors.keys()),
+                                range=list(status_colors.values())
+                            ),
+                            legend=alt.Legend(title=None, orient="top")
+                        ),
+                        tooltip=["District", "Status", "Count"]
+                    ).properties(
+                        height=max(260, district_df["District"].nunique() * 22)
+                    )
+
+                    st.altair_chart(bars, width="stretch")
+
+                else:
+
+                    st.info("No district assignments to show yet.")
+
+        order_col, alert_col = st.columns([1.5, 1])
+
+        with order_col:
+
+            with st.container(border=True):
+
+                st.markdown(
+                    '<div class="panel-title">Progress by Government Order</div>'
+                    '<div class="panel-sub">Share of assignments completed '
+                    'for each order</div>',
+                    unsafe_allow_html=True
+                )
+
+                orders = _order_progress(assignments)
+
+                if orders:
+
+                    st.markdown(
+                        "".join(
+                            progress_row(
+                                o["title"], o["pct"], o["colour"],
+                                pill(o["label"], o["tone"])
+                            )
+                            for o in orders
+                        ),
+                        unsafe_allow_html=True
+                    )
+
+                else:
+
+                    st.info("No orders to show yet.")
+
+        with alert_col:
+
+            with st.container(border=True):
+
+                unread = _unread_count(user["user_id"])
+
+                st.markdown(
+                    '<div class="panel-title">Quick Alerts '
+                    + (pill(f"{unread} new", "red") if unread else "")
+                    + '</div><div class="panel-sub">Latest reminders and '
+                    'escalations</div>',
+                    unsafe_allow_html=True
+                )
+
+                alerts = _load_alerts(user, 3)
+
+                if alerts:
+                    st.markdown(_alert_cards_html(alerts), unsafe_allow_html=True)
+                else:
+                    st.caption("No alerts yet.")
+
+                if st.button(
+                    "View all alerts",
+                    key="dash_view_alerts",
+                    width="stretch"
+                ):
+                    _go_to("Alerts")
+
+        with st.container(border=True):
+
+            performance = _district_performance(assignments)
+
+            st.markdown(
+                '<div class="panel-title">District Performance</div>'
+                '<div class="panel-sub">Districts needing attention are '
+                'listed first</div>',
+                unsafe_allow_html=True
+            )
+
+            if performance:
+
+                table_rows = []
+
+                for r in performance[:10]:
+
+                    overdue_cell = (
+                        f'<b style="color:#B53030">{r["overdue"]}</b>'
+                        if r["overdue"] else '<span style="color:#8A97AD">0</span>'
+                    )
+
+                    bar = (
+                        '<div style="display:flex;align-items:center;gap:.5rem">'
+                        '<div class="pbar" style="width:80px"><span style="width:'
+                        f'{r["pct"]}%;background:#1E9E5A"></span></div>{r["pct"]}%</div>'
+                    )
+
+                    table_rows.append([
+                        f'<b>{_esc(r["name"])}</b>', r["total"], r["COMPLETED"],
+                        r["IN_PROGRESS"], r["PENDING"], r["UNASSIGNED"],
+                        overdue_cell, bar, pill(r["label"], r["tone"])
+                    ])
+
+                st.markdown(
+                    html_table(
+                        ["District", "Total", "Completed", "In Progress",
+                         "Pending", "Unassigned", "Overdue", "Completion",
+                         "Status"],
+                        table_rows
+                    ),
+                    unsafe_allow_html=True
+                )
+
+                if len(performance) > 10:
+                    st.caption(
+                        f"Showing 10 of {len(performance)} districts. "
+                        "Open Task Assignments to see all of them."
+                    )
+
+            else:
+
+                st.info("No district data to show yet.")
+
+        docs_col, action_col = st.columns([1.5, 1])
+
+        with docs_col:
+
+            with st.container(border=True):
+
+                st.markdown(
+                    '<div class="panel-title">Recent Documents</div>',
+                    unsafe_allow_html=True
+                )
+
+                try:
+                    recent = get_all_documents(user)[:3]
+                except Exception:
+                    recent = []
+
+                if recent:
+
+                    rows_html = "".join(
+                        '<div class="row"><span class="k" style="min-width:0">'
+                        f'📄 {_esc(_short(doc["title"], 60))}</span>'
+                        f'<span class="v">{status_pill(doc["processing_status"])}'
+                        '</span></div>'
+                        for doc in recent
+                    )
+
+                    st.markdown(
+                        f'<div class="proof">{rows_html}</div>',
+                        unsafe_allow_html=True
+                    )
+
+                else:
+
+                    st.caption("No documents uploaded yet.")
+
+                if st.button(
+                    "View all documents",
+                    key="dash_view_docs",
+                    width="stretch"
+                ):
+                    _go_to("Document Library")
+
+        with action_col:
+
+            with st.container(border=True):
+
+                st.markdown(
+                    '<div class="panel-title">Quick Actions</div>'
+                    '<div class="panel-sub">Jump to the next job</div>',
+                    unsafe_allow_html=True
+                )
+
+                try:
+                    pending_reviews = len(get_pending_extractions(user))
+                except Exception:
+                    pending_reviews = 0
+
+                if st.button(
+                    "Upload a document",
+                    key="dash_upload",
+                    width="stretch"
+                ):
+                    _go_to("Upload Documents")
+
+                if st.button(
+                    f"Review pending extractions ({pending_reviews})",
+                    key="dash_review",
+                    width="stretch"
+                ):
+                    _go_to("AI Review & Approval")
+
+                if st.button(
+                    f"Assign officers ({summary['unassigned_assignments']})",
+                    key="dash_assign",
+                    width="stretch"
+                ):
+                    _go_to("Task Assignments")
+
+    # ---------------------------------------------
+    # EVIDENCE MONITORING
+    # ---------------------------------------------
+
+    with evidence_tab:
+
+        try:
+            district_names = {
+                district_id: name
+                for name, district_id in get_district_options().items()
+            }
+        except Exception:
+            district_names = {}
+
+        def district_label(district_id):
+            return district_names.get(district_id, str(district_id))
+
+        def count_evidence(name):
+            return sum(
+                1 for r in evidence_records
+                if (r.get("evidence_status") or "SUBMITTED") == name
+            )
+
+        e1, e2, e3, e4 = st.columns(4)
+
+        kpi(e1, "Total Evidence", len(evidence_records))
+        kpi(e2, "Pending Review", count_evidence("SUBMITTED"))
+        kpi(e3, "Approved", count_evidence("APPROVED"))
+        kpi(e4, "Rejected", count_evidence("REJECTED"))
+
+        st.markdown('<div style="height:.5rem"></div>', unsafe_allow_html=True)
+
+        if not evidence_records:
+
+            st.info("No evidence has been submitted yet.")
+
+        else:
+
+            with st.container(border=True):
+
+                st.markdown(
+                    '<div class="panel-title">District-wise Evidence Summary</div>',
+                    unsafe_allow_html=True
+                )
+
+                summary_rows = {}
+
+                for r in evidence_records:
+
+                    name = district_label(r.get("district_id"))
+
+                    row = summary_rows.setdefault(name, {
+                        "District": name, "Total": 0, "Pending": 0,
+                        "Approved": 0, "Rejected": 0
+                    })
+
+                    row["Total"] += 1
+
+                    status = r.get("evidence_status") or "SUBMITTED"
+
+                    if status == "SUBMITTED":
+                        row["Pending"] += 1
+                    elif status == "APPROVED":
+                        row["Approved"] += 1
+                    elif status == "REJECTED":
+                        row["Rejected"] += 1
+
+                st.dataframe(
+                    pd.DataFrame(list(summary_rows.values())),
+                    hide_index=True,
+                    width="stretch",
+                    height=220
+                )
+
+            with st.container(border=True):
+
+                st.markdown(
+                    '<div class="panel-title">Evidence Submission Details</div>',
+                    unsafe_allow_html=True
+                )
+
+                st.dataframe(
+                    pd.DataFrame([
+                        {
+                            "Task": r.get("action_description"),
+                            "Government Order": r.get("document_title"),
+                            "District": district_label(r.get("district_id")),
+                            "Uploaded By": r.get("uploaded_by"),
+                            "Progress": str(r.get("new_status") or "").replace("_", " ").title(),
+                            "Evidence Status": _evidence_label(r.get("evidence_status"))
+                        }
+                        for r in evidence_records
+                    ]),
+                    hide_index=True,
+                    width="stretch",
+                    height=300
+                )
+
+
+def alerts_page(user):
+
+    st.title("Alerts")
+
+    st.caption("Reminders, overdue tasks and escalations sent to you")
+
+    problem = _tracking_setup_problem()
+
+    if problem:
+        _show_tracking_setup_help(problem)
+        return
+
+    alerts = _load_alerts(user, 200)
+
+    unread = sum(1 for a in alerts if not a["is_read"])
+
+    critical = sum(
+        1 for a in alerts if a["category"] in ("OVERDUE", "ESCALATION")
+    )
+
+    c1, c2, c3 = st.columns(3)
+
+    kpi(c1, "Total Alerts", len(alerts), icon="🔔")
+    kpi(c2, "Unread", unread, tone="orange", icon="📬")
+    kpi(c3, "Overdue and Escalations", critical, tone="red", icon="🚨")
+
+    st.markdown('<div style="height:.5rem"></div>', unsafe_allow_html=True)
+
+    show_col, type_col, button_col = st.columns(
+        [1, 1, 1], vertical_alignment="bottom"
+    )
+
+    show = show_col.selectbox(
+        "Show", ["All", "Unread only"], key="alerts_show"
+    )
+
+    kinds = ["All types"] + [
+        label for _kind, label in _ALERT_KINDS.values()
+    ]
+
+    chosen_kind = type_col.selectbox("Type", kinds, key="alerts_type")
+
+    if button_col.button(
+        "Mark all as read",
+        key="alerts_mark_read",
+        width="stretch"
+    ):
+
+        with engine.begin() as conn:
+            conn.execute(
+                text("""
+                    UPDATE user_notifications
+                    SET is_read = 1
+                    WHERE recipient_user_id = :u
+                """),
+                {"u": user["user_id"]}
+            )
+
+        st.rerun()
+
+    shown = [
+        a for a in alerts
+        if (show == "All" or not a["is_read"])
+        and (
+            chosen_kind == "All types"
+            or _ALERT_KINDS.get(a["category"], ("", ""))[1] == chosen_kind
+        )
+    ]
+
+    if not shown:
+
+        st.info("No alerts to show.")
+
+    else:
+
+        st.markdown(_alert_cards_html(shown[:60]), unsafe_allow_html=True)
+
+        if len(shown) > 60:
+            st.caption(f"Showing the latest 60 of {len(shown)} alerts.")
+
+
+# =====================================================
+# EVIDENCE REVIEW CARD (shared by officer and administrator)
+# =====================================================
+
+def render_evidence_card(user, record, mode, key_prefix):
+    """mode is 'review' (District Administrator) or 'view' (officer)."""
+
+    status = record["evidence_status"] or "SUBMITTED"
+
+    st.markdown(
+        '<div class="rev-head"><div class="rev-title">Review: '
+        f'{_esc(_short(record["action_description"], 90))}</div>'
+        f'{status_pill(status)}</div>',
+        unsafe_allow_html=True
+    )
+
+    submitted_col, banner_col = st.columns([1, 1.3])
+
+    with submitted_col:
+
+        submitted_at = record.get("created_at") or record.get("submitted_at")
+
+        when = (
+            '<br><span style="color:#5B6B85;font-size:.8rem">'
+            f'{_esc(submitted_at)}</span>'
+            if submitted_at else ""
+        )
+
+        st.markdown(
+            '<div class="proof"><div class="row"><span class="k">Submitted by'
+            f'</span><span class="v"><b>{_esc(record["uploaded_by"])}</b>{when}'
+            '</span></div></div>',
+            unsafe_allow_html=True
+        )
+
+    with banner_col:
+
+        if status == "APPROVED":
+            kind, mark, title = "ok", "✓", "Verified"
+            note = record.get("review_remarks") or "All proof items look good."
+        elif status == "REJECTED":
+            kind, mark, title = "bad", "✕", "Changes requested"
+            note = record.get("review_remarks") or "Please correct and resubmit."
+        else:
+            kind, mark, title = "wait", "…", "Waiting for review"
+            note = (
+                "Please review the proof below and decide."
+                if mode == "review"
+                else "The District Administrator has not reviewed this yet."
+            )
+
+        st.markdown(
+            f'<div class="banner {kind}"><div class="big">{mark}</div><div>'
+            f'<div class="bt">{title}</div><div class="bs">{_esc(note)}</div>'
+            '</div></div>',
+            unsafe_allow_html=True
+        )
+
+    final_step = {
+        "APPROVED": ("Approved and closed", "done"),
+        "REJECTED": ("Changes requested", "bad")
+    }.get(status, ("Approved and closed", "todo"))
+
+    st.markdown(
+        stepper_html([
+            ("Work reported", "done"),
+            ("Proof submitted", "done"),
+            ("Under review", "active" if status == "SUBMITTED" else "done"),
+            final_step
+        ]),
+        unsafe_allow_html=True
+    )
+
+    evidence_name = (
+        Path(str(record["evidence_path"])).name
+        if record.get("evidence_path") else "No file"
+    )
+
+    extension = Path(evidence_name).suffix.lower()
+
+    file_icon = {
+        ".pdf": "📄", ".docx": "📝", ".jpg": "🖼️",
+        ".jpeg": "🖼️", ".png": "🖼️"
+    }.get(extension, "📎")
+
+    st.markdown(
+        '<div class="proof"><div class="hd">Proof Summary</div>'
+        '<div class="row"><span class="k">Government order</span>'
+        f'<span class="v">{_esc(record["document_title"])}</span></div>'
+        '<div class="row"><span class="k">Progress reported</span>'
+        f'<span class="v">{status_pill(record["new_status"])}</span></div>'
+        '<div class="row"><span class="k">Officer notes</span>'
+        f'<span class="v">{_esc(record["remarks"] or "No notes")}</span></div>'
+        '<div class="row"><span class="k">Evidence file</span>'
+        f'<span class="v">{file_icon} {_esc(evidence_name)}</span></div></div>',
+        unsafe_allow_html=True
+    )
+
+    if record.get("evidence_path"):
+
+        evidence_file = Path(__file__).resolve().parent / record["evidence_path"]
+
+        if extension in (".jpg", ".jpeg", ".png") and evidence_file.exists():
+            st.image(str(evidence_file), width=260)
+
+        _evidence_download_button(
+            record,
+            f"{key_prefix}_download_{record['update_id']}"
+        )
+
+    if mode == "review" and status == "SUBMITTED":
+
+        with st.form(key=f"{key_prefix}_review_{record['update_id']}"):
+
+            review_remarks = st.text_area(
+                "Manager Notes (optional for approval, required to request changes)",
+                placeholder="Add a note before approving..."
+            )
+
+            reject_col, approve_col = st.columns(2)
+
+            reject = reject_col.form_submit_button(
+                "Request Changes",
+                key=f"reject_ev_{record['update_id']}",
+                width="stretch"
+            )
+
+            approve = approve_col.form_submit_button(
+                "Approve & Close",
+                key=f"approve_ev_{record['update_id']}",
+                width="stretch"
+            )
+
+            if approve or reject:
+
+                if reject and not review_remarks.strip():
+
+                    st.error(
+                        "Please add a note explaining what must be changed."
+                    )
+
+                else:
+
+                    success, message = review_task_evidence(
+                        user=user,
+                        update_id=record["update_id"],
+                        decision="APPROVED" if approve else "REJECTED",
+                        review_remarks=review_remarks.strip()
+                    )
+
+                    if success:
+
+                        decision_text = "APPROVED" if approve else "REJECTED"
+
+                        log_audit(
+                            user, f"EVIDENCE_{decision_text}", "evidence",
+                            record["update_id"], review_remarks.strip() or None
+                        )
+
+                        notify(
+                            [_assigned_officer_id(record["assignment_id"])],
+                            "REVIEW",
+                            "Your evidence for "
+                            f"\"{_short(record['action_description'])}\" was "
+                            f"{decision_text.lower()}."
+                            + (
+                                f" Remarks: {review_remarks.strip()}"
+                                if review_remarks.strip() else ""
+                            ),
+                            record["assignment_id"]
+                        )
+
+                        st.session_state.admin_flash = ("success", message)
+
+                        st.rerun()
+
+                    else:
+
+                        st.error(message)
+
+    elif record.get("reviewed_at"):
+
+        st.caption(f"Reviewed at: {record['reviewed_at']}")
 
 
 def assignment_management_page(user):
@@ -2569,11 +4284,11 @@ def assignment_management_page(user):
 
         col1, col2, col3, col4, col5 = st.columns(5)
 
-        col1.metric("Total Assignments", total)
-        col2.metric("Unassigned", count_status("UNASSIGNED"))
-        col3.metric("Pending", count_status("PENDING"))
-        col4.metric("In Progress", count_status("IN_PROGRESS"))
-        col5.metric("Completed", count_status("COMPLETED"))
+        kpi(col1, "Total Assignments", total)
+        kpi(col2, "Unassigned", count_status("UNASSIGNED"))
+        kpi(col3, "Pending", count_status("PENDING"))
+        kpi(col4, "In Progress", count_status("IN_PROGRESS"))
+        kpi(col5, "Completed", count_status("COMPLETED"))
 
         # ---------------------------------------------
         # SEARCH AND FILTERS
@@ -2659,7 +4374,7 @@ def assignment_management_page(user):
                 "Task": a["action_description"],
                 "District": a["district_name"],
                 "Department": a["department_name"],
-                "Due Date": a["due_date"] or "Not specified",
+                "Due Date": str(a["due_date"]) if a["due_date"] else "Not specified",
                 "Officer": a.get("assigned_officer") or "Not assigned",
                 "Status": _status_label(a["status"])
             }
@@ -2743,6 +4458,20 @@ def assignment_management_page(user):
                             officer_options[selected_officer]
                         )
 
+                        log_audit(
+                            user, "TASK_ASSIGNED", "assignment",
+                            assignment["assignment_id"],
+                            f"Assigned to {selected_officer}"
+                        )
+
+                        notify(
+                            [officer_options[selected_officer]], "TASK",
+                            "New task assigned: "
+                            f"\"{_short(assignment['action_description'])}\" "
+                            f"({assignment['district_name']})",
+                            assignment["assignment_id"]
+                        )
+
                         st.success(result)
 
                         st.rerun()
@@ -2763,12 +4492,398 @@ def assignment_management_page(user):
         st.error(f"Unable to load assignment management page: {e}")
 
 
+# =====================================================
+# DEPARTMENT OFFICER DASHBOARD (monitoring, read-only)
+# =====================================================
+
+def _get_department_assignments(user):
+    """All task assignments of the officer's department, in every district."""
+
+    require_role(user, ["Department Officer"])
+
+    query = text("""
+        SELECT
+            ta.assignment_id,
+            ta.status,
+            ta.due_date,
+            d.district_name,
+            t.action_description,
+            doc.title AS document_title,
+            u.full_name AS assigned_officer
+        FROM task_assignments ta
+        JOIN districts d
+            ON ta.district_id = d.district_id
+        JOIN tasks t
+            ON ta.task_id = t.task_id
+        JOIN documents doc
+            ON t.document_id = doc.document_id
+        LEFT JOIN users u
+            ON ta.assigned_user_id = u.user_id
+        WHERE ta.department_id = :department_id
+        ORDER BY d.district_name, ta.task_id
+    """)
+
+    with engine.connect() as conn:
+        rows = conn.execute(
+            query,
+            {"department_id": user["department_id"]}
+        ).mappings().all()
+
+    return [dict(row) for row in rows]
+
+
+def department_officer_dashboard(user):
+
+    import altair as alt
+
+    _mark_new_evidence_as_submitted()
+
+    try:
+
+        assignments = _get_department_assignments(user)
+
+        evidence_records = get_task_evidence(user)
+
+        with engine.connect() as conn:
+            department_name = conn.execute(
+                text("""
+                    SELECT department_name
+                    FROM departments
+                    WHERE department_id = :d
+                """),
+                {"d": user["department_id"]}
+            ).scalar_one_or_none()
+
+    except Exception as error:
+
+        st.error(f"Unable to load department information: {error}")
+        return
+
+    st.caption(
+        f"Monitoring {department_name or 'your department'} tasks "
+        "across all districts."
+    )
+
+    if not assignments:
+
+        st.info(
+            "No tasks have been assigned for your department yet."
+        )
+        return
+
+    # ---------------------------------------------
+    # SUMMARY CARDS
+    # ---------------------------------------------
+
+    today = pd.Timestamp.today().normalize()
+
+    def count_status(name):
+        return sum(1 for a in assignments if a["status"] == name)
+
+    def is_overdue(a):
+        due = pd.to_datetime(a["due_date"], errors="coerce")
+        return bool(
+            pd.notna(due) and due < today and a["status"] != "COMPLETED"
+        )
+
+    overdue_count = sum(1 for a in assignments if is_overdue(a))
+
+    waiting_count = sum(
+        1 for r in evidence_records
+        if (r["evidence_status"] or "SUBMITTED") == "SUBMITTED"
+    )
+
+    col1, col2, col3, col4 = st.columns(4)
+
+    kpi(col1, "Total Assignments", len(assignments))
+    kpi(col2, "In Progress", count_status("IN_PROGRESS"))
+    kpi(col3, "Completed", count_status("COMPLETED"))
+    kpi(col4, "Overdue", overdue_count)
+
+    col5, col6, col7 = st.columns(3)
+
+    kpi(col5, "Unassigned", count_status("UNASSIGNED"))
+    kpi(col6, "Pending", count_status("PENDING"))
+    kpi(col7, "Evidence Waiting Review", waiting_count)
+
+    overview_tab, tasks_tab, evidence_tab = st.tabs(
+        ["Overview", "Assignments", "Evidence"]
+    )
+
+    status_labels = {
+        "COMPLETED": "Completed",
+        "IN_PROGRESS": "In Progress",
+        "PENDING": "Pending",
+        "UNASSIGNED": "Unassigned"
+    }
+
+    status_colors = {
+        "Completed": "#1E9E5A",
+        "In Progress": "#1F6FEB",
+        "Pending": "#F2A33A",
+        "Unassigned": "#9AA5B8"
+    }
+
+    # ---------------------------------------------
+    # OVERVIEW
+    # ---------------------------------------------
+
+    with overview_tab:
+
+        left, right = st.columns([1, 1.6])
+
+        counts = {
+            label: count_status(raw)
+            for raw, label in status_labels.items()
+        }
+
+        total_counted = sum(counts.values())
+
+        with left:
+
+            st.markdown("**Implementation Overview**")
+
+            if total_counted == 0:
+
+                st.info("No task progress to show yet.")
+
+            else:
+
+                donut_df = pd.DataFrame({
+                    "Status": list(counts.keys()),
+                    "Count": list(counts.values())
+                })
+
+                donut = alt.Chart(donut_df).mark_arc(
+                    innerRadius=70
+                ).encode(
+                    theta="Count:Q",
+                    color=alt.Color(
+                        "Status:N",
+                        scale=alt.Scale(
+                            domain=list(status_colors.keys()),
+                            range=list(status_colors.values())
+                        ),
+                        legend=alt.Legend(title=None, orient="bottom")
+                    ),
+                    tooltip=["Status", "Count"]
+                )
+
+                percent_done = round(
+                    counts["Completed"] * 100 / total_counted
+                )
+
+                centre_text = alt.Chart(
+                    pd.DataFrame({"t": [f"{percent_done}%"]})
+                ).mark_text(
+                    size=28, fontWeight="bold", color="#0F1B33"
+                ).encode(text="t:N")
+
+                st.altair_chart(
+                    alt.layer(donut, centre_text).properties(height=280),
+                    width="stretch"
+                )
+
+                st.caption("Share of assignments completed")
+
+        with right:
+
+            st.markdown("**District-wise Progress**")
+
+            district_rows = [
+                {
+                    "District": a["district_name"],
+                    "Status": status_labels.get(a["status"], a["status"])
+                }
+                for a in assignments
+            ]
+
+            district_df = (
+                pd.DataFrame(district_rows)
+                .groupby(["District", "Status"])
+                .size()
+                .reset_index(name="Count")
+            )
+
+            bars = alt.Chart(district_df).mark_bar().encode(
+                y=alt.Y("District:N", title=None, sort="-x"),
+                x=alt.X("Count:Q", title="Assignments"),
+                color=alt.Color(
+                    "Status:N",
+                    scale=alt.Scale(
+                        domain=list(status_colors.keys()),
+                        range=list(status_colors.values())
+                    ),
+                    legend=alt.Legend(title=None, orient="top")
+                ),
+                tooltip=["District", "Status", "Count"]
+            ).properties(
+                height=max(280, district_df["District"].nunique() * 22)
+            )
+
+            st.altair_chart(bars, width="stretch")
+
+    # ---------------------------------------------
+    # ASSIGNMENTS
+    # ---------------------------------------------
+
+    with tasks_tab:
+
+        search_col, district_col, status_col = st.columns([2, 1, 1])
+
+        search_text = search_col.text_input(
+            "Search",
+            placeholder="Search by task or government order...",
+            key="dept_task_search"
+        ).strip().lower()
+
+        selected_district = district_col.selectbox(
+            "District",
+            ["All Districts"] + sorted(
+                set(a["district_name"] for a in assignments)
+            ),
+            key="dept_task_district"
+        )
+
+        selected_status = status_col.selectbox(
+            "Status",
+            ["All Statuses", "UNASSIGNED", "PENDING",
+             "IN_PROGRESS", "COMPLETED"],
+            format_func=lambda s: s.replace("_", " ").title(),
+            key="dept_task_status"
+        )
+
+        shown = [
+            a for a in assignments
+            if (
+                not search_text
+                or search_text in str(a["action_description"]).lower()
+                or search_text in str(a["document_title"]).lower()
+            )
+            and (
+                selected_district == "All Districts"
+                or a["district_name"] == selected_district
+            )
+            and (
+                selected_status == "All Statuses"
+                or a["status"] == selected_status
+            )
+        ]
+
+        st.caption(
+            f"Showing {len(shown)} of {len(assignments)} assignments"
+        )
+
+        if shown:
+
+            tasks_df = pd.DataFrame([
+                {
+                    "Task": a["action_description"],
+                    "District": a["district_name"],
+                    "Officer": a["assigned_officer"] or "Not assigned",
+                    "Due Date": str(a["due_date"]) if a["due_date"] else "Not specified",
+                    "Status": _status_label(a["status"])
+                }
+                for a in shown
+            ])
+
+            st.dataframe(tasks_df, hide_index=True, width="stretch")
+
+            st.download_button(
+                "Export list (CSV)",
+                data=tasks_df.to_csv(index=False).encode("utf-8"),
+                file_name="department_assignments.csv",
+                mime="text/csv"
+            )
+
+        else:
+
+            st.info("No assignments match your filters.")
+
+    # ---------------------------------------------
+    # EVIDENCE
+    # ---------------------------------------------
+
+    with evidence_tab:
+
+        if not evidence_records:
+
+            st.info("No evidence has been submitted yet.")
+
+        else:
+
+            def evidence_count(name):
+                return sum(
+                    1 for r in evidence_records
+                    if (r["evidence_status"] or "SUBMITTED") == name
+                )
+
+            e1, e2, e3 = st.columns(3)
+
+            kpi(e1, "Waiting for review", evidence_count("SUBMITTED"))
+            kpi(e2, "Approved", evidence_count("APPROVED"))
+            kpi(e3, "Rejected", evidence_count("REJECTED"))
+
+            district_by_assignment = {
+                a["assignment_id"]: a["district_name"] for a in assignments
+            }
+
+            filter_options = {
+                "All": None,
+                "Waiting for review": "SUBMITTED",
+                "Approved": "APPROVED",
+                "Rejected": "REJECTED"
+            }
+
+            chosen_filter = st.selectbox(
+                "Show",
+                list(filter_options.keys()),
+                key="dept_evidence_filter"
+            )
+
+            wanted = filter_options[chosen_filter]
+
+            records = sorted(
+                [
+                    r for r in evidence_records
+                    if wanted is None
+                    or (r["evidence_status"] or "SUBMITTED") == wanted
+                ],
+                key=lambda r: r["update_id"],
+                reverse=True
+            )
+
+            if records:
+
+                st.dataframe(
+                    pd.DataFrame([
+                        {
+                            "Task": r["action_description"],
+                            "District": district_by_assignment.get(
+                                r["assignment_id"], "-"
+                            ),
+                            "Officer": r["uploaded_by"],
+                            "Status": _evidence_label(r["evidence_status"]),
+                            "Review Remarks": r["review_remarks"] or "-"
+                        }
+                        for r in records
+                    ]),
+                    hide_index=True,
+                    width="stretch"
+                )
+
+            else:
+
+                st.info("No evidence in this list.")
+
+
 def show_dashboard(user):
 
     role = user["role_name"]
 
     if role not in (
         "State Administrator",
+        "Department Officer",
         "District Department Officer",
         "District Administrator"
     ):
@@ -2790,328 +4905,7 @@ def show_dashboard(user):
 
     if role == "State Administrator":
 
-        st.title(f"Welcome, {user['full_name']}")
-
-        st.caption("Government Order Management Dashboard")
-
-        # -----------------------------------------
-        # LOAD TASK MONITORING DATA
-        # -----------------------------------------
-
-        try:
-
-            summary = get_task_monitoring_summary(user)
-
-            # -------------------------------------
-            # OVERVIEW METRICS
-            # -------------------------------------
-
-            col1, col2, col3, col4 = st.columns(4)
-
-            col1.metric("Total Tasks", summary["total_tasks"])
-            col2.metric("Total Assignments", summary["total_assignments"])
-            col3.metric("In Progress", summary["in_progress_assignments"])
-            col4.metric("Completed", summary["completed_assignments"])
-
-            col1, col2, col3 = st.columns(3)
-
-            col1.metric("Pending", summary["pending_assignments"])
-            col2.metric(
-                "Awaiting Assignment",
-                summary["unassigned_assignments"]
-            )
-            col3.metric("Overdue", summary["overdue_assignments"])
-
-            if summary["unassigned_assignments"] > 0:
-
-                st.info(
-                    f"{summary['unassigned_assignments']} assignments "
-                    "are awaiting allocation to eligible officers."
-                )
-
-            if summary["overdue_assignments"] > 0:
-
-                st.warning(
-                    f"{summary['overdue_assignments']} assignments "
-                    "have passed their deadlines."
-                )
-
-        except Exception as e:
-
-            st.error(
-                f"Unable to load task monitoring summary: {e}"
-            )
-
-        # -----------------------------------------
-        # DASHBOARD TABS
-        # -----------------------------------------
-
-        overview_tab, evidence_tab = st.tabs(
-            ["Task Overview", "Evidence Monitoring"]
-        )
-
-        # -----------------------------------------
-        # TASK OVERVIEW
-        # -----------------------------------------
-
-        with overview_tab:
-
-            import altair as alt
-
-            status_colors = {
-                "Completed": "#1E9E5A",
-                "In Progress": "#1F6FEB",
-                "Pending": "#F2A33A"
-            }
-
-            left, right = st.columns([1, 1.6])
-
-            # ---- Implementation overview (donut) ----
-            with left:
-
-                st.markdown("**Implementation Overview**")
-
-                counts = {
-                    "Completed": summary["completed_assignments"],
-                    "In Progress": summary["in_progress_assignments"],
-                    "Pending": summary["pending_assignments"]
-                }
-
-                total_counted = sum(counts.values())
-
-                if total_counted == 0:
-
-                    st.info("No task progress to show yet.")
-
-                else:
-
-                    donut_df = pd.DataFrame({
-                        "Status": list(counts.keys()),
-                        "Count": list(counts.values())
-                    })
-
-                    donut = alt.Chart(donut_df).mark_arc(
-                        innerRadius=70
-                    ).encode(
-                        theta="Count:Q",
-                        color=alt.Color(
-                            "Status:N",
-                            scale=alt.Scale(
-                                domain=list(status_colors.keys()),
-                                range=list(status_colors.values())
-                            ),
-                            legend=alt.Legend(title=None, orient="bottom")
-                        ),
-                        tooltip=["Status", "Count"]
-                    )
-
-                    percent_done = round(
-                        counts["Completed"] * 100 / total_counted
-                    )
-
-                    centre_text = alt.Chart(
-                        pd.DataFrame({"t": [f"{percent_done}%"]})
-                    ).mark_text(
-                        size=28, fontWeight="bold", color="#0F1B33"
-                    ).encode(text="t:N")
-
-                    st.altair_chart(
-                        alt.layer(donut, centre_text).properties(height=280),
-                        width="stretch"
-                    )
-
-                    st.caption("Share of assignments completed")
-
-            # ---- District-wise progress (stacked bars) ----
-            with right:
-
-                st.markdown("**District-wise Progress**")
-
-                try:
-
-                    assignment_rows = get_all_task_assignments(user)
-
-                    status_labels = {
-                        "COMPLETED": "Completed",
-                        "IN_PROGRESS": "In Progress",
-                        "PENDING": "Pending"
-                    }
-
-                    rows = []
-
-                    for r in assignment_rows:
-
-                        label = status_labels.get(
-                            str(r.get("status") or "").upper()
-                        )
-
-                        if label:
-                            rows.append({
-                                "District": r["district_name"],
-                                "Status": label
-                            })
-
-                    if rows:
-
-                        district_df = (
-                            pd.DataFrame(rows)
-                            .groupby(["District", "Status"])
-                            .size()
-                            .reset_index(name="Count")
-                        )
-
-                        n_districts = district_df["District"].nunique()
-
-                        bars = alt.Chart(district_df).mark_bar().encode(
-                            y=alt.Y("District:N", title=None, sort="-x"),
-                            x=alt.X("Count:Q", title="Assignments"),
-                            color=alt.Color(
-                                "Status:N",
-                                scale=alt.Scale(
-                                    domain=list(status_colors.keys()),
-                                    range=list(status_colors.values())
-                                ),
-                                legend=alt.Legend(title=None, orient="top")
-                            ),
-                            tooltip=["District", "Status", "Count"]
-                        ).properties(
-                            height=max(280, n_districts * 22)
-                        )
-
-                        st.altair_chart(bars, width="stretch")
-
-                    else:
-
-                        st.info("No district assignments to show yet.")
-
-                except Exception as e:
-
-                    st.error(f"Unable to load district-wise progress: {e}")
-
-        # -----------------------------------------
-        # EVIDENCE MONITORING
-        # -----------------------------------------
-
-        with evidence_tab:
-
-            st.subheader("State-wide Evidence Monitoring")
-
-            try:
-
-                evidence_records = get_task_evidence(user)
-
-                total_evidence = len(evidence_records)
-
-                pending_evidence = sum(
-                    1 for r in evidence_records
-                    if (r.get("evidence_status") or "SUBMITTED") == "SUBMITTED"
-                )
-
-                approved_evidence = sum(
-                    1 for r in evidence_records
-                    if r.get("evidence_status") == "APPROVED"
-                )
-
-                rejected_evidence = sum(
-                    1 for r in evidence_records
-                    if r.get("evidence_status") == "REJECTED"
-                )
-
-                col1, col2, col3, col4 = st.columns(4)
-
-                col1.metric("Total Evidence", total_evidence)
-                col2.metric("Pending Review", pending_evidence)
-                col3.metric("Approved", approved_evidence)
-                col4.metric("Rejected", rejected_evidence)
-
-                # District-wise summary
-
-                district_summary = {}
-
-                for record in evidence_records:
-
-                    district_id = record["district_id"]
-
-                    if district_id not in district_summary:
-
-                        district_summary[district_id] = {
-                            "District ID": district_id,
-                            "Total": 0,
-                            "Pending": 0,
-                            "Approved": 0,
-                            "Rejected": 0
-                        }
-
-                    district_summary[district_id]["Total"] += 1
-
-                    status = (
-                        record.get("evidence_status") or "SUBMITTED"
-                    )
-
-                    if status == "SUBMITTED":
-                        district_summary[district_id]["Pending"] += 1
-
-                    elif status == "APPROVED":
-                        district_summary[district_id]["Approved"] += 1
-
-                    elif status == "REJECTED":
-                        district_summary[district_id]["Rejected"] += 1
-
-                st.write("**District-wise Evidence Summary**")
-
-                if district_summary:
-
-                    district_df = pd.DataFrame(
-                        list(district_summary.values())
-                    )
-
-                    st.dataframe(
-                        district_df,
-                        hide_index=True,
-                        width="stretch",
-                        height=220
-                    )
-
-                else:
-
-                    st.info("No evidence records available.")
-
-                # Evidence details
-
-                st.write("**Evidence Submission Details**")
-
-                if evidence_records:
-
-                    evidence_df = pd.DataFrame([
-                        {
-                            "Task": r.get("action_description"),
-                            "Government Order": r.get("document_title"),
-                            "District ID": r.get("district_id"),
-                            "Uploaded By": r.get("uploaded_by"),
-                            "Progress": r.get("new_status"),
-                            "Evidence Status": (
-                                r.get("evidence_status") or "SUBMITTED"
-                            )
-                        }
-                        for r in evidence_records
-                    ])
-
-                    st.dataframe(
-                        evidence_df,
-                        hide_index=True,
-                        width="stretch",
-                        height=300
-                    )
-
-                else:
-
-                    st.info("No evidence has been submitted yet.")
-
-            except Exception as e:
-
-                st.error(
-                    f"Unable to load evidence monitoring: {e}"
-                )
+        state_admin_dashboard(user)
 
     # ---------------------------------------------
     # DISTRICT DEPARTMENT OFFICER
@@ -3154,6 +4948,12 @@ def show_dashboard(user):
             "View assigned tasks and submit progress updates."
         )
 
+    elif role == "Department Officer":
+
+        st.title(f"Welcome, {user['full_name']}")
+
+        department_officer_dashboard(user)
+
     else:
 
         st.error("Unknown user role.")
@@ -3184,16 +4984,24 @@ if st.session_state.user is not None:
                 "Upload Documents",
                 "Document Library",
                 "AI Review & Approval",
-                "Task Assignments"
+                "Task Assignments",
+                "Alerts",
+                "Audit Log"
             ]
 
             if "nav_page" not in st.session_state:
                 st.session_state.nav_page = "Dashboard"
 
+            alert_count = _unread_count(user["user_id"])
+
             for nav_number, nav_name in enumerate(nav_items):
 
                 if st.button(
-                    nav_name,
+                    (
+                        f"Alerts ({alert_count})"
+                        if nav_name == "Alerts" and alert_count
+                        else nav_name
+                    ),
                     key=f"nav_{nav_number}",
                     type=(
                         "primary"
@@ -3241,6 +5049,10 @@ if st.session_state.user is not None:
         )
 
 
+
+    run_deadline_checks()
+
+    render_notification_bell(user)
 
     # ---------------------------------------------
     # USER MANAGEMENT PAGE
@@ -3296,6 +5108,24 @@ if st.session_state.user is not None:
     ):
 
         assignment_management_page(user)
+
+    # ---------------------------------------------
+    # ALERTS PAGE
+    # ---------------------------------------------
+    elif (
+        user["role_name"] == "State Administrator"
+        and selected_page == "Alerts"
+    ):
+        alerts_page(user)
+
+    # ---------------------------------------------
+    # AUDIT LOG PAGE
+    # ---------------------------------------------
+    elif (
+        user["role_name"] == "State Administrator"
+        and selected_page == "Audit Log"
+    ):
+        audit_log_page(user)
 
     # ---------------------------------------------
     # ROLE DASHBOARD
